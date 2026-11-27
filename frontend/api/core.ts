@@ -1,3 +1,5 @@
+import { ApiError } from "@/lib/api-error";
+
 export type User = { id: string; name: string; email: string };
 export type Category = "work" | "creative" | "relation" | "rest";
 export type Piece = {
@@ -50,10 +52,12 @@ export async function api<T>(
   });
   if (!response.ok) {
     const data = await response.json().catch(() => ({}));
-    throw new Error(
-      typeof data.detail === "string"
+    throw new ApiError(
+      response.status,
+      typeof data?.detail === "string"
         ? data.detail
         : "처리하지 못했습니다. 다시 시도해주세요.",
+      data?.code ?? data?.detail?.code,
     );
   }
   return response.json();

@@ -9,6 +9,7 @@ export function PlannerList({
   planners,
   open,
   rename,
+  duplicate,
   remove,
   setFavorite,
 }: {
@@ -16,6 +17,7 @@ export function PlannerList({
   setFavorite: (id: string, value: boolean) => Promise<void>;
   open: (id: string) => void;
   rename: (planner: Planner) => void;
+  duplicate: (planner: Planner) => void;
   remove: (id: string) => Promise<void>;
 }) {
   return (
@@ -24,7 +26,7 @@ export function PlannerList({
         <ul className="m-0 min-h-0 flex-1 overflow-auto border-t border-[#d4d4d4] py-0 pr-2 pl-0">
           {planners.map((planner) => (
             <li
-              className="flex items-center justify-between gap-6 border-b border-[#d4d4d4] py-[22px] last:border-b-0"
+              className="flex flex-wrap items-center justify-between gap-x-6 gap-y-2 border-b border-[#d4d4d4] py-[22px] last:border-b-0"
               key={planner.id}
             >
               <PlannerFavoriteButton planner={planner} save={setFavorite} />
@@ -49,6 +51,13 @@ export function PlannerList({
                   onClick={() => rename(planner)}
                 >
                   이름 변경
+                </button>
+                <button
+                  type="button"
+                  className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:outline-2"
+                  onClick={() => duplicate(planner)}
+                >
+                  복제
                 </button>
                 <button
                   className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"

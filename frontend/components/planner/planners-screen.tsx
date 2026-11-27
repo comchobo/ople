@@ -7,6 +7,7 @@ import { useGenerationJobs } from "@/hooks/planner/use-generation-jobs";
 import { usePlanners } from "@/hooks/planner/use-planners";
 import { useAppNavigation } from "@/hooks/use-app-navigation";
 import { GenerationNotices } from "./generation-notices";
+import { PlannerDuplicateDialog } from "./planner-duplicate-dialog";
 import { PlannerList } from "./planner-list";
 import { PlannerNameEditor } from "./planner-name-editor";
 
@@ -20,6 +21,7 @@ export function PlannersScreen() {
     change,
     setFavorite,
     remove,
+    duplicate,
   } = usePlanners(user);
   const {
     jobs,
@@ -32,7 +34,9 @@ export function PlannersScreen() {
   const error = plannersError || jobsError;
   const move = useAppNavigation();
   const [rename, setRename] = useState<Planner | null>(null);
+  const [source, setSource] = useState<Planner | null>(null);
   useEffect(() => {
+    setSource(null);
     if (!user) setRename(null);
   }, [user]);
   async function retry(job: Job) {
@@ -88,12 +92,20 @@ export function PlannersScreen() {
               planners={planners}
               open={(id) => void move(`/planners/${encodeURIComponent(id)}`)}
               rename={setRename}
+              duplicate={setSource}
               remove={remove}
               setFavorite={setFavorite}
             />
           </>
         )}
       </main>
+      {user && source && (
+        <PlannerDuplicateDialog
+          planner={source}
+          duplicate={duplicate}
+          close={() => setSource(null)}
+        />
+      )}
       {rename && (
         <PlannerNameEditor
           planner={rename}

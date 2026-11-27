@@ -125,3 +125,40 @@ it("뒤늦은 목록 응답과 이전 이름 편집본이 저장된 별을 되�
     is_favorite: true,
   });
 });
+
+it("복제 전 목록 요청이 늦게 도착하거나 새 목록 조회가 실패해도 201로 받은 사본은 보존한다", async () => {
+  const copy = { ...planner, id: "copy", name: "사본" };
+  const stale = deferred<Response>();
+  const latest = deferred<Response>();
+  const lists = [
+    Promise.resolve(json([planner])),
+    stale.promise,
+    latest.promise,
+  ];
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (path) => {
+      if (path === "/api/planners/p/duplicate")
+        return new Response(JSON.stringify(copy), { status: 201 });
+      const next = lists.shift();
+      if (!next) throw Error("예상하지 않은 목록 조회");
+      return next;
+    });
+  const { result } = renderHook(() => usePlanners(user));
+  await waitFor(() => expect(result.current.loading).toBe(false));
+  let earlier!: Promise<void>;
+  act(() => {
+    earlier = result.current.refresh();
+  });
+  await waitFor(() => expect(fetcher).toHaveBeenCalledTimes(2));
+  await act(async () => {
+    await result.current.duplicate("p", null);
+  });
+  await act(async () => {
+    stale.resolve(json([planner]));
+    await earlier;
+    latest.resolve(new Response("{}", { status: 500 }));
+  });
+  expect(result.current.planners.map((item) => item.id)).toEqual(["copy", "p"]);
+  expect(result.current.error).toBe("플래너 목록을 불러오지 못했어요.");
+});
