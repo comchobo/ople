@@ -1,8 +1,11 @@
 from fastapi import APIRouter
+from fastapi.responses import JSONResponse, Response
 
+from models.planners import Planner
 from routers.dependencies import DB, CurrentUser
-from schemas.planners import PlannerFavorite, PlannerUpdate
+from schemas.planners import PlannerDuplicate, PlannerFavorite, PlannerUpdate
 from services.planner import planners
+from services.planner.duplicate import DuplicateFailed, duplicate_planner
 
 router = APIRouter(prefix="/planners")
 
@@ -10,6 +13,15 @@ router = APIRouter(prefix="/planners")
 @router.get("")
 def list_planners(user: CurrentUser, db: DB):
     return planners.list_planners(db, user.id)
+
+
+@router.post("/{planner_id}/duplicate", status_code=201, response_model=Planner)
+def duplicate(planner_id: str, body: PlannerDuplicate, user: CurrentUser, db: DB):
+    try:
+        payload = duplicate_planner(db, user.id, planner_id, body.name)
+    except DuplicateFailed as exc:
+        return JSONResponse({"code": exc.code, "detail": exc.detail}, status_code=500)
+    return Response(payload, media_type="application/json", status_code=201)
 
 
 @router.put("/{planner_id}")

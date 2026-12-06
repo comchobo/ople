@@ -412,32 +412,39 @@ it("이미 실패한 자동저장은 복제 POST를 막고 입력값을 보존�
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
 });
 
-it("응답이 유실되면 복제를 재전송하지 않고 목록을 조회하고 이름을 유지한다", async () => {
-  const source = sample();
-  const copy = { ...source, id: "server-id", name: "여행" };
-  const post = vi.fn(async () => {
-    rows.push(copy);
-    throw new TypeError("offline");
-  });
-  const { rows, fetcher } = mockPlannerList(source, post);
-  const user = userEvent.setup();
-  render(<Application />);
-  await user.click(await screen.findByRole("button", { name: "복제" }));
-  await user.type(screen.getByLabelText("사본 이름"), "  여행  ");
-  await user.click(screen.getByRole("button", { name: "확인" }));
-  expect(await screen.findByRole("alert")).toHaveTextContent(
-    "복제 결과를 확인하려면 플래너 목록을 확인해 주세요.",
-  );
-  expect(screen.getByLabelText("사본 이름")).toHaveValue("  여행  ");
-  expect(
-    fetcher.mock.calls.filter(([path]) => path === "/api/planners"),
-  ).toHaveLength(2);
-  expect(post).toHaveBeenCalledExactlyOnceWith(
-    expect.objectContaining({ body: '{"name":"여행"}' }),
-  );
-  await user.click(screen.getByRole("button", { name: "취소" }));
-  expect(screen.getByRole("button", { name: "여행" })).toBeVisible();
-});
+it.each(["네트워크 단절", "커밋 결과 불확실"])(
+  "%s 시 목록을 재조회하고 입력을 유지하며 복제 요청은 한 번만 보낸다",
+  async (failure) => {
+    const source = sample();
+    const copy = { ...source, id: "server-id", name: "여행" };
+    const post = vi.fn(async () => {
+      rows.push(copy);
+      if (failure === "네트워크 단절") throw new TypeError("offline");
+      return new Response(
+        JSON.stringify({ code: "PLANNER_DUPLICATE_OUTCOME_UNKNOWN" }),
+        { status: 500 },
+      );
+    });
+    const { rows, fetcher } = mockPlannerList(source, post);
+    const user = userEvent.setup();
+    render(<Application />);
+    await user.click(await screen.findByRole("button", { name: "복제" }));
+    await user.type(screen.getByLabelText("사본 이름"), "  여행  ");
+    await user.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "복제 결과를 확인하려면 플래너 목록을 확인해 주세요.",
+    );
+    expect(screen.getByLabelText("사본 이름")).toHaveValue("  여행  ");
+    expect(
+      fetcher.mock.calls.filter(([path]) => path === "/api/planners"),
+    ).toHaveLength(2);
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ body: '{"name":"여행"}' }),
+    );
+    await user.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.getByRole("button", { name: "여행" })).toBeVisible();
+  },
+);
 
 it.each([
   [401, "로그인 후 플래너를 복제해 주세요."],

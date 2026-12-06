@@ -1,6 +1,4 @@
-import { ApiError } from "@/lib/api-error";
-
-("use client");
+"use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { Planner, User } from "@/api/core";
@@ -13,6 +11,8 @@ import {
   savePlanner,
   waitForPlannerSaves,
 } from "@/api/planners";
+
+import { ApiError } from "@/lib/api-error";
 
 export function usePlanners(user: User | null) {
   const [planners, setPlanners] = useState<Planner[]>([]);
@@ -105,7 +105,8 @@ export function usePlanners(user: User | null) {
       if (
         cause instanceof ApiError &&
         cause.status !== 502 &&
-        cause.status !== 504
+        cause.status !== 504 &&
+        cause.code !== "PLANNER_DUPLICATE_OUTCOME_UNKNOWN"
       )
         throw cause;
       await reloadList();

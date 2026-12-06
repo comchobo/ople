@@ -64,5 +64,9 @@ class PlannerUpdate(Plans):
     name: Title
 
 
+class PlannerDuplicate(StrictModel):
+    name: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)] | None = None
+
+
 class PlannerFavorite(StrictModel):
     is_favorite: bool = Field(strict=True)
