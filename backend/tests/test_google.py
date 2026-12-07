@@ -51,9 +51,11 @@ def google_http(monkeypatch):
     return response_claims, requests
 
 
-def start_login(client, db, google_http):
+def start_login(client, db, google_http, intent=None):
     claims, requests = google_http
-    response = client.get("/api/auth/google", follow_redirects=False)
+    response = client.get(
+        "/api/auth/google", params={"intent": intent} if intent else None, follow_redirects=False
+    )
     assert response.status_code == 307
     query = parse_qs(urlsplit(response.headers["location"]).query)
     state = query["state"][0]
@@ -67,20 +69,25 @@ def start_login(client, db, google_http):
     assert query["code_challenge"] == [expected_challenge]
     assert query["code_challenge_method"] == ["S256"]
     assert query["redirect_uri"] == ["http://testserver/api/auth/google/callback"]
-    assert client.cookies["ople_oauth"] == state
+    assert client.cookies["ople_oauth"] == (f"{intent}.{state}" if intent else state)
     assert "HttpOnly" in response.headers["set-cookie"]
     return state, attempt.verifier, requests
 
 
+@pytest.mark.parametrize(
+    "intent, path", [(None, ""), ("interview", "/planners/new"), ("planners", "/planners")]
+)
 def test_oauth_exchanges_code_validates_signed_identity_and_consumes_attempt(
-    client, db, google_http
+    client, db, google_http, intent, path
 ):
-    state, verifier, requests = start_login(client, db, google_http)
+    state, verifier, requests = start_login(client, db, google_http, intent)
     response = client.get(
         "/api/auth/google/callback?" + urlencode({"state": state, "code": "authorization-code"}),
         follow_redirects=False,
     )
-    assert response.status_code == 307 and response.headers["location"] == "http://testserver"
+    assert (
+        response.status_code == 307 and response.headers["location"] == "http://testserver" + path
+    )
     assert [str(request.url) for request in requests] == [
         "https://oauth2.googleapis.com/token",
         "https://www.googleapis.com/oauth2/v3/certs",
@@ -119,7 +126,7 @@ def test_oauth_rejects_invalid_identity_without_creating_user(
     state, _, _ = start_login(client, db, google_http)
     google_http[0].update(invalid_claims)
     response = client.get(f"/api/auth/google/callback?state={state}&code=x", follow_redirects=False)
-    assert response.headers["location"] == "http://testserver/?auth_error=1"
+    assert response.headers["location"] == "http://testserver/login?auth_error=1"
     assert db.get(OAuthAttempt, sessions.digest(state)) is None
     assert "ople_oauth" not in client.cookies and "ople_session" not in client.cookies
     assert db.exec(select(User)).all() == []

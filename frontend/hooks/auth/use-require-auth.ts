@@ -4,7 +4,7 @@ import { useEffect, useRef } from "react";
 import { useAppNavigation } from "@/hooks/use-app-navigation";
 import { useAuth } from "./use-auth";
 
-export function useRequireAuth() {
+export function useRequireAuth(loginHref = "/login") {
   const { user, loading } = useAuth();
   const move = useAppNavigation();
   const authenticated = useRef(false);
@@ -12,9 +12,8 @@ export function useRequireAuth() {
     if (loading) return;
     if (user) authenticated.current = true;
     else {
-      if (!authenticated.current) window.dispatchEvent(new Event("ople:login"));
-      void move("/", true, true);
+      void move(authenticated.current ? "/" : loginHref, true, true);
     }
-  }, [user, loading, move]);
+  }, [user, loading, move, loginHref]);
   return { user, loading: loading || !user };
 }

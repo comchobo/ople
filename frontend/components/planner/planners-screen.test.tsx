@@ -10,7 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import type { Planner } from "@/api/core";
-import { HomeScreen } from "@/components/home/home-screen";
+import { LoginForm } from "@/components/home/login-form";
 import { InterviewScreen } from "@/components/interview/interview-screen";
 import { SiteHeader } from "@/components/navigation/site-header";
 import { AuthProvider } from "@/hooks/auth/use-auth";
@@ -31,18 +31,25 @@ function Application({ initialPath = "/planners" }: { initialPath?: string }) {
   routing.replace.mockImplementation(setPath);
   return (
     <AuthProvider>
-      <div id="app">
-        <SiteHeader />
-        {path === "/planners" ? (
-          <PlannersScreen />
-        ) : path === "/" ? (
-          <HomeScreen />
-        ) : path === "/planners/new" ? (
-          <InterviewScreen />
-        ) : (
-          <PlannerBoardScreen key={path} plannerId={path.split("/")[2]} />
-        )}
-      </div>
+      {path.startsWith("/login") ? (
+        <LoginForm
+          intent={path.includes("intent=interview") ? "interview" : "planners"}
+          googleFailed={false}
+        />
+      ) : (
+        <div id="app">
+          <SiteHeader />
+          {path === "/planners" ? (
+            <PlannersScreen />
+          ) : path === "/" ? (
+            <h1>Ople 홈</h1>
+          ) : path === "/planners/new" ? (
+            <InterviewScreen />
+          ) : (
+            <PlannerBoardScreen key={path} plannerId={path.split("/")[2]} />
+          )}
+        </div>
+      )}
     </AuthProvider>
   );
 }
@@ -124,33 +131,22 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   ).not.toBeInTheDocument();
 });
 
-it("비로그인 사용자는 홈으로 이동하고 로그인 창을 연다", async () => {
+it("비로그인 사용자는 플래너 목록 대신 로그인 화면으로 이동한다", async () => {
   const fetcher = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response("{}", { status: 401 }));
   render(<Application />);
-  expect(await screen.findByRole("dialog", { name: "로그인" })).toBeVisible();
-  expect(
-    await screen.findByRole("heading", { name: /하나의 정답 대신/ }),
-  ).toBeVisible();
+  expect(await screen.findByRole("heading", { name: "로그인" })).toBeVisible();
   expect(fetcher.mock.calls.map(([path]) => path)).toEqual(["/api/auth/me"]);
 });
 
-it("홈에서 시작하면 인증된 사용자는 플래너 목록으로 이동한다", async () => {
-  vi.spyOn(globalThis, "fetch").mockImplementation(async (path) =>
-    json(
-      path === "/api/auth/me"
-        ? { id: "u", email: "hello@example.com", name: "사용자" }
-        : [],
-    ),
+it("비로그인 사용자의 인터뷰 진입은 로그인 화면에서 보존한다", async () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(
+    async () => new Response("{}", { status: 401 }),
   );
-  const user = userEvent.setup();
-  render(<Application initialPath="/" />);
-  await user.click(
-    await screen.findByRole("button", { name: "나의 플래너 시작하기" }),
-  );
+  render(<Application initialPath="/planners/new" />);
   expect(
-    await screen.findByRole("heading", { name: "내 플래너" }),
+    await screen.findByText("인터뷰를 시작하려면 로그인해 주세요."),
   ).toBeVisible();
 });
 

@@ -1,4 +1,4 @@
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, Cookie, HTTPException, Request, Response
 from fastapi.responses import RedirectResponse
@@ -30,10 +30,9 @@ def signup(body: Credentials, db: DB):
 
 
 @router.post("/verify")
-def verify(body: Verify, db: DB, response: Response):
-    user = auth.verify_signup(db, str(body.email), body.code)
-    login_cookie(response, sessions.create_session(db, user))
-    return public_user(user)
+def verify(body: Verify, db: DB):
+    auth.verify_signup(db, str(body.email), body.code)
+    return {"ok": True}
 
 
 @router.post("/login")
@@ -56,12 +55,12 @@ def logout(db: DB, response: Response, ople_session: Annotated[str | None, Cooki
 
 
 @router.get("/google")
-def google_start(db: DB):
+def google_start(db: DB, intent: Literal["interview", "planners"] | None = None):
     url, state = google.start(db)
     response = RedirectResponse(url)
     response.set_cookie(
         "ople_oauth",
-        state,
+        f"{intent}.{state}" if intent else state,
         max_age=600,
         httponly=True,
         secure=secure_cookie(),
@@ -73,15 +72,21 @@ def google_start(db: DB):
 
 @router.get("/google/callback")
 def google_callback(request: Request, db: DB):
+    cookie = request.cookies.get("ople_oauth", "")
+    intent, _, state_cookie = cookie.rpartition(".")
+    destinations = {"interview": "/planners/new", "planners": "/planners"}
     nonce, verifier = google.consume_attempt(
-        db, request.query_params.get("state", ""), request.cookies.get("ople_oauth", "")
+        db, request.query_params.get("state", ""), state_cookie
     )
     try:
         user = google.authenticate(db, request.query_params.get("code", ""), nonce, verifier)
-        response = RedirectResponse(origin())
+        response = RedirectResponse(origin() + destinations.get(intent, ""))
         login_cookie(response, sessions.create_session(db, user))
     except Exception:
         db.rollback()
-        response = RedirectResponse(origin() + "/?auth_error=1")
+        error_path = "/login?auth_error=1"
+        if intent in destinations:
+            error_path += f"&intent={intent}"
+        response = RedirectResponse(origin() + error_path)
     response.delete_cookie("ople_oauth", path="/")
     return response

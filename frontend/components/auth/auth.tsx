@@ -46,10 +46,15 @@ export function Auth({
     setBusy(true);
     setError("");
     try {
-      const user = await (mode === "verify"
-        ? verifyEmail(email, code)
-        : login(email, password));
-      loggedIn(user);
+      if (mode === "verify") {
+        await verifyEmail(email, code);
+        setPassword("");
+        setPasswordVisible(false);
+        setCode("");
+        setMode("login");
+      } else {
+        loggedIn(await login(email, password));
+      }
     } catch (cause) {
       setError((cause as Error).message);
     } finally {

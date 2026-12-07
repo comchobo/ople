@@ -1,8 +1,9 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import { afterEach, expect, it, vi } from "vitest";
+import WorkspaceLayout from "./(workspace)/layout";
+import PrivacyPage from "./(workspace)/privacy/page";
+import TermsPage from "./(workspace)/terms/page";
 import RootLayout from "./layout";
-import PrivacyPage from "./privacy/page";
-import TermsPage from "./terms/page";
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
@@ -20,7 +21,9 @@ it.each([
     const document = new DOMParser().parseFromString(
       renderToStaticMarkup(
         <RootLayout>
-          <Page />
+          <WorkspaceLayout>
+            <Page />
+          </WorkspaceLayout>
         </RootLayout>,
       ),
       "text/html",

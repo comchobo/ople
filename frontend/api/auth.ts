@@ -15,7 +15,7 @@ export function login(email: string, password: string) {
 }
 
 export function verifyEmail(email: string, code: string) {
-  return api<User>("/auth/verify", { email, code });
+  return api<{ ok: true }>("/auth/verify", { email, code });
 }
 
 export function logout() {

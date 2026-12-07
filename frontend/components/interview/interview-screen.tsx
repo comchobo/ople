@@ -6,7 +6,7 @@ import { useAppNavigation } from "@/hooks/use-app-navigation";
 import { Interview } from "./interview";
 
 export function InterviewScreen() {
-  const { loading } = useRequireAuth();
+  const { loading } = useRequireAuth("/login?intent=interview");
   const move = useAppNavigation();
   const [error, setError] = useState("");
   return (

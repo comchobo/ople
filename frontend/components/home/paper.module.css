@@ -1,0 +1,116 @@
+@import url("https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Dodum&display=swap");
+
+.paper {
+  --paper: #faf4ea;
+  --sheet: #fffdf8;
+  --ink: #2f2421;
+  --muted: #6d5a52;
+  --primary: #8f3c2b;
+  --apricot: #f5ccb8;
+  --rule: #e5d5c7;
+  --control: #8b7164;
+  --focus: #315c51;
+  --danger: #9a302d;
+  min-height: 100dvh;
+  background: var(--paper);
+  color: var(--ink);
+  font:
+    400 1rem / 1.5 "Pretendard Variable",
+    Pretendard,
+    system-ui,
+    sans-serif;
+  word-break: keep-all;
+  overflow-wrap: anywhere;
+}
+
+.paper :focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 2px;
+}
+
+.paper ::selection {
+  background: var(--apricot);
+  color: var(--ink);
+}
+
+.frame {
+  width: 100%;
+  margin-inline: auto;
+  padding-inline: clamp(1rem, 3vw, 1.5rem);
+}
+
+.wide {
+  max-width: 82rem;
+}
+
+.logo,
+.display,
+.hand {
+  font-family: Gaegu, "Gowun Dodum", sans-serif;
+  font-weight: 700;
+}
+
+.logo {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
+  font-size: 2.5rem;
+  letter-spacing: -0.04em;
+  line-height: 1;
+}
+
+.logo span {
+  color: var(--primary);
+}
+.display {
+  font-size: clamp(2.75rem, 5.25vw, 4rem);
+  line-height: 1.15;
+}
+.hand {
+  font-size: 2rem;
+  line-height: 1.25;
+}
+.writing {
+  font:
+    400 1.125rem / 1.6 "Gowun Dodum",
+    sans-serif;
+}
+.primary {
+  background: var(--primary);
+  color: white;
+}
+.primary:hover {
+  background: #763022;
+}
+.primary:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
+.timeline {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 0.75rem;
+}
+
+.meter {
+  width: 100%;
+  height: 0.5rem;
+  appearance: none;
+  border: 1px solid var(--control);
+  border-radius: 9999px;
+  background: var(--paper);
+  overflow: hidden;
+}
+
+.meter::-webkit-meter-bar {
+  border: 0;
+  background: var(--paper);
+  height: 100%;
+}
+.meter::-webkit-meter-optimum-value {
+  background: var(--primary);
+}
+.meter::-moz-meter-bar {
+  background: var(--primary);
+}

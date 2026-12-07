@@ -1,75 +1,36 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
-import userEvent from "@testing-library/user-event";
-import { beforeEach, expect, it, vi } from "vitest";
+import { render, screen, within } from "@testing-library/react";
+import { expect, it, vi } from "vitest";
 import { AuthProvider } from "@/hooks/auth/use-auth";
 import { HomeScreen } from "./home-screen";
 
-const routing = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
-vi.mock("next/navigation", () => ({ useRouter: () => routing }));
-
-const account = { id: "u", name: "사용자", email: "hello@example.com" };
-const json = (value: unknown) => new Response(JSON.stringify(value));
-
-beforeEach(() => {
-  routing.push.mockReset();
-  routing.replace.mockReset();
-});
-
-function renderHome() {
-  return render(
+it("인증 확인을 기다리지 않고 세 플랜의 전체 예시와 읽기 링크를 표시한다", () => {
+  vi.spyOn(globalThis, "fetch").mockImplementation(() => new Promise(() => {}));
+  render(
     <AuthProvider>
       <HomeScreen />
     </AuthProvider>,
   );
-}
-
-function pendingAuth() {
-  let resolve: (response: Response) => void = () => {};
-  vi.spyOn(globalThis, "fetch").mockImplementation(
-    () =>
-      new Promise<Response>((done) => {
-        resolve = done;
-      }),
+  expect(screen.getByRole("link", { name: "인터뷰 시작" })).toHaveAttribute(
+    "href",
+    "/planners/new",
   );
-  return (response: Response) => resolve(response);
-}
-
-it("인증 확인 전에 랜딩 화면을 먼저 표시한다", () => {
-  pendingAuth();
-  renderHome();
-  expect(
-    screen.getByRole("heading", { name: /하나의 정답 대신/ }),
-  ).toBeVisible();
-  expect(screen.queryByText("불러오는 중…")).not.toBeInTheDocument();
-});
-
-it("인증 확인 중 시작해도 확인된 사용자는 플래너 목록으로 이동한다", async () => {
-  const resolve = pendingAuth();
-  const login = vi.fn();
-  window.addEventListener("ople:login", login);
-  const user = userEvent.setup();
-  renderHome();
-  await user.click(
-    screen.getByRole("button", { name: "나의 플래너 시작하기" }),
+  const sheets = screen.getAllByRole("article");
+  expect(sheets).toHaveLength(3);
+  for (const sheet of sheets) {
+    const card = within(sheet);
+    expect(
+      card.getByRole("heading", { level: 3 }).textContent?.trim().split(/\s+/),
+    ).toHaveLength(6);
+    expect(card.getAllByText(/^(현재 \(0년\)|[1-5]년)$/)).toHaveLength(6);
+    expect(card.getAllByText("일", { exact: true })).toHaveLength(6);
+    expect(card.getAllByText("개인 생활", { exact: true })).toHaveLength(6);
+    expect(card.getByRole("heading", { name: "탐색 질문" })).toBeVisible();
+    expect(
+      card.getByRole("link", { name: /플랜 예시 열기/ }).getAttribute("href"),
+    ).toMatch(/^\/examples\/[a-z]+$/);
+  }
+  expect(within(sheets[2]).getByRole("meter", { name: "자신감" })).toHaveValue(
+    0,
   );
-  await act(async () => resolve(json(account)));
-  await waitFor(() => expect(routing.push).toHaveBeenCalledWith("/planners"));
-  expect(login).not.toHaveBeenCalled();
-  window.removeEventListener("ople:login", login);
-});
-
-it("인증 확인 중 시작해도 확인된 비로그인 사용자의 로그인 창을 연다", async () => {
-  const resolve = pendingAuth();
-  const login = vi.fn();
-  window.addEventListener("ople:login", login);
-  const user = userEvent.setup();
-  renderHome();
-  await user.click(
-    screen.getByRole("button", { name: "나의 플래너 시작하기" }),
-  );
-  expect(login).not.toHaveBeenCalled();
-  await act(async () => resolve(new Response("{}", { status: 401 })));
-  await waitFor(() => expect(login).toHaveBeenCalledTimes(1));
-  expect(routing.push).not.toHaveBeenCalled();
-  window.removeEventListener("ople:login", login);
+  expect(screen.getByText("미평가")).toBeVisible();
 });
