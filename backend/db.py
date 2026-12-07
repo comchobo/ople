@@ -1,11 +1,8 @@
-from sqlmodel import Session, create_engine
+from os import environ
 
-from utils.env import required
+from sqlmodel import create_engine
 
-url = required("DATABASE_URL")
-engine = create_engine(url.replace("postgresql://", "postgresql+psycopg://"), pool_pre_ping=True)
-
-
-def session():
-    with Session(engine, expire_on_commit=False) as db:
-        yield db
+engine = create_engine(
+    environ["DATABASE_URL"].replace("postgresql://", "postgresql+psycopg://"),
+    pool_pre_ping=True,
+)
