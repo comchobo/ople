@@ -10,7 +10,7 @@
 - Give each module, function, and component one responsibility and one reason to change.
 - Do not add new architectural layers without the user's explicit request.
 
-## Reference Documents
+## Documents
 
 - Consult [PRD.md](PRD.md) when you need to clarify product behavior, user flows, or terminology.
 - Consult [DESIGN.md](DESIGN.md) when implementing or changing UI, visual styles, or interactions.
