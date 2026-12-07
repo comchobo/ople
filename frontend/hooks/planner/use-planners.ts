@@ -4,11 +4,15 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { Planner, User } from "@/api/core";
 import {
   deletePlanner,
+  duplicatePlanner,
   flushSaves,
   listPlanners,
   saveFavorite,
   savePlanner,
+  waitForPlannerSaves,
 } from "@/api/planners";
+
+import { ApiError } from "@/lib/api-error";
 
 export function usePlanners(user: User | null) {
   const [planners, setPlanners] = useState<Planner[]>([]);
@@ -16,14 +20,16 @@ export function usePlanners(user: User | null) {
   const [error, setError] = useState("");
   const version = useRef(0);
   const revision = useRef(0);
+  const listRequest = useRef(0);
   const localEdits = useRef(new Map<string, number>());
   const favoriteEdits = useRef(new Map<string, number>());
   const refresh = useCallback(async () => {
     const account = version.current;
     await flushSaves();
+    const request = ++listRequest.current;
     const started = revision.current;
     const values = await listPlanners();
-    if (account !== version.current) return;
+    if (account !== version.current || request !== listRequest.current) return;
     setPlanners((current) =>
       values.map((value) => {
         const previous = current.find((item) => item.id === value.id);
@@ -67,7 +73,7 @@ export function usePlanners(user: User | null) {
           : item,
       ),
     );
-    void savePlanner(value);
+    if (user) void savePlanner(value, user.id);
   }
   async function setFavorite(id: string, isFavorite: boolean) {
     const account = version.current;
@@ -79,6 +85,40 @@ export function usePlanners(user: User | null) {
         item.id === id ? { ...item, is_favorite: saved.is_favorite } : item,
       ),
     );
+  }
+  async function duplicate(id: string, name: string | null) {
+    const account = version.current;
+    if (!user) return;
+    await waitForPlannerSaves(user.id);
+    if (account !== version.current) return;
+    function reloadList() {
+      return refresh().catch(() => {
+        if (account === version.current)
+          setError("플래너 목록을 불러오지 못했어요.");
+      });
+    }
+    let created: Planner;
+    try {
+      created = await duplicatePlanner(id, name);
+    } catch (cause) {
+      if (account !== version.current) throw cause;
+      if (
+        cause instanceof ApiError &&
+        cause.status !== 502 &&
+        cause.status !== 504 &&
+        cause.code !== "PLANNER_DUPLICATE_OUTCOME_UNKNOWN"
+      )
+        throw cause;
+      await reloadList();
+      throw new Error("복제 결과를 확인하려면 플래너 목록을 확인해 주세요.");
+    }
+    if (account !== version.current) return;
+    ++listRequest.current;
+    setPlanners((current) => [
+      created,
+      ...current.filter((item) => item.id !== created.id),
+    ]);
+    void reloadList();
   }
   async function remove(id: string) {
     const account = version.current;
@@ -99,5 +139,6 @@ export function usePlanners(user: User | null) {
     change,
     setFavorite,
     remove,
+    duplicate,
   };
 }

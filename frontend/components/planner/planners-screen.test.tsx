@@ -1,4 +1,11 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import {
+  act,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+  within,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
@@ -304,5 +311,177 @@ it.each([false, true])(
     } finally {
       vi.useRealTimers();
     }
+  },
+);
+
+function mockPlannerList(
+  source: Planner,
+  duplicate: (options: RequestInit) => Promise<Response>,
+  save?: () => Promise<Response>,
+) {
+  const rows = [source];
+  const fetcher = vi
+    .spyOn(globalThis, "fetch")
+    .mockImplementation(async (path, options) => {
+      if (path === "/api/auth/me") return json({ id: "u", name: "사용자" });
+      if (path === "/api/generations") return json([]);
+      if (path === "/api/planners" && options?.method === "GET")
+        return json(rows);
+      if (path === "/api/planners/p/duplicate" && options?.method === "POST")
+        return duplicate(options);
+      if (path === "/api/planners/p" && options?.method === "PUT" && save)
+        return save();
+      throw Error(String(path));
+    });
+  return { rows, fetcher };
+}
+
+it("자동저장과 복제가 끝날 때까지 창을 잠그고 서버의 사본을 목록에 표시한다", async () => {
+  const saving = Promise.withResolvers<Response>();
+  const copying = Promise.withResolvers<Response>();
+  const post = vi.fn(() => copying.promise);
+  const { rows, fetcher } = mockPlannerList(
+    sample(),
+    post,
+    () => saving.promise,
+  );
+  const user = userEvent.setup();
+  render(<Application />);
+  await user.click(await screen.findByRole("button", { name: "이름 변경" }));
+  await user.type(screen.getByLabelText("이름"), " 수정");
+  await user.click(screen.getByRole("button", { name: "변경" }));
+  await user.click(screen.getByRole("button", { name: "복제" }));
+  const dialog = screen.getByRole("dialog", { name: "플래너 복제" });
+  const field = within(dialog).getByRole("textbox", { name: "사본 이름" });
+  expect(field).toHaveAccessibleDescription(/나의 계획 수정\(사본\)/);
+  await user.click(within(dialog).getByRole("button", { name: "확인" }));
+  expect(field).toBeDisabled();
+  for (const button of within(dialog).getAllByRole("button"))
+    expect(button).toBeDisabled();
+  await user.keyboard("{Escape}");
+  fireEvent.click(dialog);
+  expect(fireEvent(dialog, new Event("cancel", { cancelable: true }))).toBe(
+    false,
+  );
+  expect(dialog).toBeVisible();
+  expect(post).not.toHaveBeenCalled();
+  await act(async () => saving.resolve(json(sample())));
+  expect(post).toHaveBeenCalledExactlyOnceWith(
+    expect.objectContaining({ body: '{"name":null}' }),
+  );
+  expect(field).toBeDisabled();
+  const copy = { ...sample(), id: "copy", name: "나의 계획 수정(사본)" };
+  rows.push(copy);
+  await act(async () =>
+    copying.resolve(new Response(JSON.stringify(copy), { status: 201 })),
+  );
+  expect(dialog).not.toBeInTheDocument();
+  expect(await screen.findByRole("button", { name: copy.name })).toBeVisible();
+  expect(
+    fetcher.mock.calls.filter(([path]) => path === "/api/planners"),
+  ).toHaveLength(2);
+});
+
+it("이미 실패한 자동저장은 복제 POST를 막고 입력값을 보존한다", async () => {
+  const post = vi.fn(async () => json(sample()));
+  const { fetcher } = mockPlannerList(
+    sample(),
+    post,
+    async () => new Response("{}", { status: 500 }),
+  );
+  const user = userEvent.setup();
+  render(<Application />);
+  await user.click(await screen.findByRole("button", { name: "이름 변경" }));
+  await user.type(screen.getByLabelText("이름"), " 편집");
+  await user.click(screen.getByRole("button", { name: "변경" }));
+  await user.click(screen.getByRole("button", { name: "복제" }));
+  await user.type(screen.getByLabelText("사본 이름"), "내 사본");
+  await user.click(screen.getByRole("button", { name: "확인" }));
+  expect(await screen.findByRole("alert")).toHaveTextContent(
+    "자동저장에 실패해 복제를 중단했어요.",
+  );
+  expect(screen.getByLabelText("사본 이름")).toHaveValue("내 사본");
+  expect(post).not.toHaveBeenCalled();
+  await user.click(screen.getByRole("button", { name: "취소" }));
+  // A successful subsequent edit restores the ability to duplicate this planner.
+  fetcher.mockImplementationOnce(async () => json(sample()));
+  await user.click(screen.getByRole("button", { name: "이름 변경" }));
+  await user.click(screen.getByRole("button", { name: "변경" }));
+  await user.click(screen.getByRole("button", { name: "복제" }));
+  await user.click(screen.getByRole("button", { name: "확인" }));
+  await waitFor(() => expect(post).toHaveBeenCalledTimes(1));
+});
+
+it.each(["네트워크 단절", "커밋 결과 불확실"])(
+  "%s 시 목록을 재조회하고 입력을 유지하며 복제 요청은 한 번만 보낸다",
+  async (failure) => {
+    const source = sample();
+    const copy = { ...source, id: "server-id", name: "여행" };
+    const post = vi.fn(async () => {
+      rows.push(copy);
+      if (failure === "네트워크 단절") throw new TypeError("offline");
+      return new Response(
+        JSON.stringify({ code: "PLANNER_DUPLICATE_OUTCOME_UNKNOWN" }),
+        { status: 500 },
+      );
+    });
+    const { rows, fetcher } = mockPlannerList(source, post);
+    const user = userEvent.setup();
+    render(<Application />);
+    await user.click(await screen.findByRole("button", { name: "복제" }));
+    await user.type(screen.getByLabelText("사본 이름"), "  여행  ");
+    await user.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(
+      "복제 결과를 확인하려면 플래너 목록을 확인해 주세요.",
+    );
+    expect(screen.getByLabelText("사본 이름")).toHaveValue("  여행  ");
+    expect(
+      fetcher.mock.calls.filter(([path]) => path === "/api/planners"),
+    ).toHaveLength(2);
+    expect(post).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ body: '{"name":"여행"}' }),
+    );
+    await user.click(screen.getByRole("button", { name: "취소" }));
+    expect(screen.getByRole("button", { name: "여행" })).toBeVisible();
+  },
+);
+
+it.each([
+  [401, "로그인 후 플래너를 복제해 주세요."],
+  [404, "원본 플래너를 찾을 수 없어요."],
+  [422, "플래너 이름을 확인해 주세요."],
+  [500, "플래너 사본을 저장하지 못했어요."],
+] as const)(
+  "HTTP %i이면 이름과 창을 유지하고 원인을 표시한다",
+  async (status, message) => {
+    const source = { ...sample(), name: "🙂".repeat(100) };
+    const { fetcher } = mockPlannerList(
+      source,
+      async () =>
+        new Response(
+          JSON.stringify(
+            status === 500 ? { code: "PLANNER_DUPLICATE_FAILED" } : {},
+          ),
+          { status },
+        ),
+    );
+    const user = userEvent.setup();
+    render(<Application />);
+    await user.click(await screen.findByRole("button", { name: "복제" }));
+    const field = screen.getByLabelText("사본 이름");
+    expect(field).toHaveAccessibleDescription(
+      `비워 두면 ‘${"🙂".repeat(96)}(사본)’으로 저장해요.`,
+    );
+    const input = `  ${"🙂".repeat(100)}  `;
+    fireEvent.change(field, { target: { value: `${input}X` } });
+    expect(screen.getByRole("button", { name: "확인" })).toBeDisabled();
+    fireEvent.change(field, { target: { value: input } });
+    await user.click(screen.getByRole("button", { name: "확인" }));
+    expect(await screen.findByRole("alert")).toHaveTextContent(message);
+    expect(field).toHaveValue(input);
+    expect(field).toBeEnabled();
+    expect(
+      fetcher.mock.calls.filter(([path]) => path === "/api/planners"),
+    ).toHaveLength(1);
   },
 );
