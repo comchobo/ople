@@ -5,6 +5,7 @@ import PrivacyPage from "./privacy/page";
 import TermsPage from "./terms/page";
 
 vi.mock("next/navigation", () => ({
+  usePathname: () => window.location.pathname,
   useRouter: () => ({ push: vi.fn(), replace: vi.fn() }),
 }));
 

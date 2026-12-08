@@ -1,31 +1,40 @@
-"use client";
-
-import { useCallback, useEffect, useState } from "react";
-import { useAuth } from "@/hooks/auth/use-auth";
-import { useAppNavigation } from "@/hooks/use-app-navigation";
-import { Intro } from "./intro";
+import { Hero } from "./hero";
+import { HomeHeader } from "./home-header";
+import { InterviewExample } from "./interview-example";
+import { MakePlanner } from "./make-planner";
+import { PlannerExample } from "./planner-example";
+import { PlannerOverview } from "./planner-overview";
 
 export function HomeScreen() {
-  const { user, loading } = useAuth();
-  const move = useAppNavigation();
-  const [pending, setPending] = useState(false);
-  const proceed = useCallback(() => {
-    if (user) void move("/planners");
-    else window.dispatchEvent(new Event("ople:login"));
-  }, [user, move]);
-  useEffect(() => {
-    if (!pending || loading) return;
-    setPending(false);
-    proceed();
-  }, [pending, loading, proceed]);
   return (
-    <main className="min-h-0 flex-1 overflow-hidden p-0 [scrollbar-color:#aaa_#f3f3f3] [scrollbar-width:thin]">
-      <Intro
-        start={() => {
-          if (loading) setPending(true);
-          else proceed();
-        }}
-      />
-    </main>
+    <div className="w-full min-w-0 self-start bg-ople-paper text-base leading-normal text-ople-ink selection:bg-ople-apricot selection:text-ople-ink [&_:focus-visible]:outline-2 [&_:focus-visible]:outline-offset-2 [&_:focus-visible]:outline-ople-focus">
+      <HomeHeader />
+      <main className="mx-auto grid w-full max-w-[84rem] gap-8 px-4 pb-8 sm:px-6">
+        <Hero />
+        <PlannerExample />
+        <PlannerOverview />
+        <InterviewExample />
+        <MakePlanner />
+      </main>
+      <footer className="border-t border-ople-rule">
+        <div className="mx-auto flex max-w-[84rem] flex-wrap items-center justify-between gap-x-5 px-4 py-3 text-sm text-ople-muted sm:px-6">
+          <span>Ople</span>
+          <nav aria-label="서비스 정책" className="flex flex-wrap gap-x-5">
+            <a
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              href="/privacy"
+            >
+              개인정보처리방침
+            </a>
+            <a
+              className="inline-flex min-h-11 items-center underline-offset-4 hover:underline"
+              href="/terms"
+            >
+              서비스 약관
+            </a>
+          </nav>
+        </div>
+      </footer>
+    </div>
   );
 }

@@ -11,10 +11,7 @@ export function useRequireAuth() {
   useEffect(() => {
     if (loading) return;
     if (user) authenticated.current = true;
-    else {
-      if (!authenticated.current) window.dispatchEvent(new Event("ople:login"));
-      void move("/", true, true);
-    }
+    else void move(authenticated.current ? "/" : "/?login=1", true, true);
   }, [user, loading, move]);
   return { user, loading: loading || !user };
 }

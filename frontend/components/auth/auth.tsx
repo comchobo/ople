@@ -1,7 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
-import { useEffect, useState } from "react";
+import { type RefObject, useEffect, useState } from "react";
 import { googleLoginUrl, login, signup, verifyEmail } from "@/api/auth";
 import type { User } from "@/api/core";
 import { Modal } from "@/components/modal";
@@ -9,9 +9,13 @@ import { Modal } from "@/components/modal";
 export function Auth({
   close,
   loggedIn,
+  initialError = "",
+  returnFocusRef,
 }: {
   close: () => void;
   loggedIn: (user: User) => void;
+  initialError?: string;
+  returnFocusRef?: RefObject<HTMLElement | null>;
 }) {
   const [mode, setMode] = useState<"login" | "signup" | "verify">("login");
   const [email, setEmail] = useState("");
@@ -20,7 +24,7 @@ export function Auth({
   const VisibilityIcon = passwordVisible ? EyeOff : Eye;
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState("");
+  const [error, setError] = useState(initialError);
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
     if (!cooldown) return;
@@ -66,6 +70,7 @@ export function Auth({
             : "이메일 인증"
       }
       close={close}
+      returnFocusRef={returnFocusRef}
     >
       <a
         className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] text-center leading-[1.4] no-underline hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px]"
