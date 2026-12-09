@@ -30,14 +30,13 @@ export function Interview({
         current={phase === "summary" ? 1 : phase === "generating" ? 2 : 0}
       />
       {phase === "prepare" ? (
-        <section className="mx-auto w-[min(100%,640px)]">
-          <h1 className="mb-6 text-center text-[30px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance">
-            나의 가능성을 이야기해보세요
-          </h1>
-          <p className="text-center">
-            10개의 질문에 음성으로 답하면 서로 다른 세 가지 5년 계획을 만듭니다.
+        <section className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8">
+          <h1 className="page-title mb-4">지금의 나부터 이야기해 볼까요?</h1>
+          <p className="text-muted-ink">
+            10개의 질문에 음성으로 답하면 세 가지 오디세이 플랜의 초안을
+            만들어요.
           </p>
-          <ol className="my-6 list-decimal border border-[#d4d4d4] bg-[#f3f3f3] py-3.5 pr-3.5 pl-[34px] text-[13px]">
+          <ol className="my-6 list-decimal space-y-2 rounded-lg bg-paper py-4 pr-4 pl-9 text-sm">
             <li>마이크 버튼으로 녹음을 시작하세요.</li>
             <li>일시정지 후 이어서 녹음하거나 답변을 제출하세요.</li>
             <li>
@@ -50,7 +49,7 @@ export function Interview({
             </li>
           </ol>
           <button
-            className="mx-auto mt-6 block w-[240px] min-h-11 cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+            className="control control-primary"
             disabled={busy}
             onClick={() => void start()}
             type="button"
@@ -62,68 +61,62 @@ export function Interview({
         <>
           <div className="mb-4 flex items-center justify-between gap-2">
             <div>
-              <h2 className="text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650]">
-                나의 미래를 탐색하는 인터뷰
-              </h2>
-              <p className="text-[#666]">
+              <p className="font-semibold text-primary tabular-nums">
                 질문 {Math.min(answers.length + 1, 10)} / 10
               </p>
             </div>
-            <button
-              className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-              type="button"
-              onClick={exit}
-            >
+            <button className="control" type="button" onClick={exit}>
               나가기
             </button>
           </div>
-          <div className="mt-4 flex gap-[5px]">
+          <div className="mb-6 flex gap-1" aria-hidden="true">
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => (
               <span
                 key={step}
-                className={`h-[3px] flex-1 ${step <= answers.length ? "bg-[#333]" : "bg-[#e5e5e5]"}`}
+                className={`h-1.5 flex-1 rounded-full ${step <= answers.length + 1 ? "bg-primary" : "bg-rule"}`}
               />
             ))}
           </div>
           {question ? (
-            <div className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-8">
-              <section className="min-w-0 overflow-auto py-6 pr-4">
-                <h1 className="max-w-[23ch] text-[32px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance">
-                  {question}
-                </h1>
+            <div className="grid gap-4 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+              <section className="sheet flex items-center p-6 sm:p-8">
+                <h1 className="page-title">{question}</h1>
               </section>
               <Recorder key={answers.length} submit={submit} busy={busy} />
             </div>
           ) : (
-            <p className="mt-6">
+            <p className="mt-6" role="status">
               {busy
-                ? "답변을 정리하고 다음 단계를 준비하고 있습니다…"
+                ? "답변을 확인하고 있어요."
                 : "다음 단계를 다시 요청해주세요."}
             </p>
           )}
         </>
       ) : phase === "summary" ? (
-        <section className="mx-auto w-[min(100%,640px)]">
-          <h1 className="text-center text-[30px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance">
-            이야기를 정리했어요
-          </h1>
-          <p className="mt-6 whitespace-pre-wrap border border-[#d4d4d4] bg-[#f3f3f3] p-3.5 text-[13px]">
-            {summary}
+        <section className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8">
+          <h1 className="page-title">열 가지 질문에 모두 답했어요</h1>
+          <p className="mt-4 text-muted-ink">
+            지금을 출발점으로 세 가지 오디세이 플랜을 그려볼 차례예요.
           </p>
+          <section className="mt-6 border-t border-rule pt-4">
+            <h2 className="section-title">플랜의 출발점</h2>
+            <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{summary}</p>
+          </section>
           <button
-            className="mx-auto mt-6 block min-h-11 w-[240px] cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+            className="control control-primary mt-6"
             type="button"
             disabled={busy}
             onClick={() => void generate()}
           >
-            플래너 생성하기
+            플래너 만들기
           </button>
         </section>
       ) : (
-        <section className="max-w-[65ch] pt-12">
-          <h1 className="mb-4 text-[26px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance">
-            세 가지 미래를 그리고 있어요
-          </h1>
+        <section
+          className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8"
+          role="status"
+        >
+          <h1 className="page-title mb-4">세 플랜을 만들고 있어요</h1>
           <p>
             화면을 떠나도 생성 결과는 내 플래너 목록에서 확인할 수 있습니다.
           </p>
@@ -131,12 +124,12 @@ export function Interview({
       )}
       {error && (
         <div
-          className="mt-6 border border-[#555] bg-[#f0f0f0] p-3.5"
+          className="notice-error mx-auto mt-6 w-full max-w-[42rem]"
           role="alert"
         >
           <p>{error}</p>
           <button
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+            className="control mt-3"
             type="button"
             disabled={busy}
             onClick={() => void retry()}

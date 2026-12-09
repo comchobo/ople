@@ -13,7 +13,7 @@ export function GenerationNotices({
     .filter((job) => job.status !== "completed")
     .map((job) => (
       <div
-        className="flex items-center justify-between gap-2 border border-[#d4d4d4] bg-[#f3f3f3] p-3.5 text-[13px]"
+        className="sheet flex flex-wrap items-center justify-between gap-2 p-4 text-sm"
         key={job.id}
       >
         <span>
@@ -23,7 +23,7 @@ export function GenerationNotices({
         </span>
         {job.status !== "running" && (
           <button
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+            className="control"
             type="button"
             onClick={() => void retry(job)}
           >

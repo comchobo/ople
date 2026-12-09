@@ -1,6 +1,5 @@
 "use client";
 
-import { Pencil } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Piece } from "@/api/core";
 
@@ -145,21 +144,22 @@ export function Timeline({
   }
   return (
     <div
-      className="overflow-x-auto overscroll-x-contain border border-[#bbb] bg-white [touch-action:pan-x_pan-y]"
+      className="overflow-x-auto overscroll-x-contain rounded-lg border border-rule bg-sheet [touch-action:pan-x_pan-y]"
       onPointerDown={(event) => {
         if (event.target === event.currentTarget) setSelected(null);
       }}
     >
       <div id="timeline-track" ref={track}>
-        <div className="grid h-[38px] grid-cols-5 border-b border-[#ccc] text-[11px] text-[#555]">
-          {[1, 2, 3, 4, 5].map((year) => (
+        <div className="relative grid h-[38px] grid-cols-5 border-b border-rule bg-paper text-sm text-muted-ink max-[360px]:text-xs">
+          {[0, 1, 2, 3, 4].map((year) => (
             <span
-              className="border-l border-[#ddd] px-[7px] py-2.5 first:border-l-0"
+              className="border-l border-rule px-1 py-2 first:border-l-0 sm:px-2"
               key={year}
             >
-              {year}년차
+              {year}년
             </span>
           ))}
+          <span className="absolute right-1 top-2 sm:right-2">5년</span>
         </div>
         {pieces.map((original) => {
           const piece = preview?.id === original.id ? preview : original;
@@ -174,8 +174,8 @@ export function Timeline({
               <div
                 className={
                   selected === piece.id
-                    ? "absolute top-[5px] z-[3] h-11 min-w-0 rounded-[2px] border-2 border-[#222] bg-[#ddd] select-none [touch-action:none]"
-                    : "absolute top-[5px] h-11 min-w-0 rounded-[2px] border border-[#999] bg-[#ececec] select-none [touch-action:pan-y]"
+                    ? "absolute top-[5px] z-[3] h-11 min-w-0 rounded-lg border-2 border-primary bg-apricot select-none [touch-action:none]"
+                    : "absolute top-[5px] h-11 min-w-0 rounded-lg border border-control-border bg-paper select-none [touch-action:pan-y]"
                 }
                 style={{
                   left: `${(piece.start / 60) * 100}%`,
@@ -183,7 +183,7 @@ export function Timeline({
                 }}
               >
                 <button
-                  className={`block h-full w-full min-h-0 overflow-hidden rounded-none border-0 bg-transparent pt-[5px] pr-[27px] pb-1 pl-1.5 text-left text-xs leading-[1.4] text-ellipsis whitespace-nowrap hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] ${selected === piece.id ? "cursor-grab" : "cursor-pointer"}`}
+                  className={`block h-full w-full min-h-0 overflow-hidden rounded-lg bg-transparent px-1.5 text-left text-xs leading-snug text-ellipsis whitespace-nowrap hover:bg-sheet ${selected === piece.id ? "cursor-grab" : "cursor-pointer"}`}
                   type="button"
                   onPointerDown={(event) => begin(event, original, "move")}
                   onClick={() => {
@@ -195,14 +195,6 @@ export function Timeline({
                   <small className="block text-[10px] leading-[1.1] text-[#555]">
                     {piece.start + 1}개월차부터 · {piece.duration}개월
                   </small>
-                </button>
-                <button
-                  className={`absolute top-0 h-[42px] w-7 min-h-0 cursor-pointer rounded-none border-0 bg-[rgba(255,255,255,0.5)] p-0 text-sm leading-[1.4] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] ${selected === piece.id ? "right-[15px]" : "right-0"}`}
-                  type="button"
-                  aria-label={`${piece.title} 수정`}
-                  onClick={() => edit(original)}
-                >
-                  <Pencil className="size-[15px]" />
                 </button>
                 {selected === piece.id &&
                   (["start", "end"] as const).map((mode) => (

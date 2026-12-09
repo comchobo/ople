@@ -1,149 +1,110 @@
+import { ArrowRight } from "lucide-react";
+import { RatingSummary } from "@/components/planner/rating-editor";
+import { examples, planNames } from "./examples";
+
 export function Intro({ start }: { start: () => void }) {
   return (
-    <div className="grid h-full grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
-      <section className="min-w-0 overflow-auto p-8">
-        <div>
-          <p className="mb-6 max-w-[65ch] text-[12px] text-[#555]">
-            ODYSSEY PLANNING
-          </p>
-          <h1 className="mb-[18px] text-[36px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance">
-            하나의 정답 대신,
-            <br />세 가지 삶의 가능성
-          </h1>
-          <p className="mb-6 max-w-[65ch] text-[#555]">
-            앞으로의 5년, 어떤 삶을 살고 싶나요? 지금의 나에서 출발해 서로 다른
-            미래를 그리고, 작은 실험으로 가능성을 탐색해보세요.
-          </p>
-          <button
-            type="button"
-            className="min-h-11 min-w-[200px] cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-            onClick={start}
-          >
-            나의 플래너 시작하기
-          </button>
-        </div>
-        <section className="mt-7 border-t border-[#d4d4d4] pt-6">
-          <h2 className="mb-3.5 text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650]">
-            인생에는 여러 가지 좋은 길이 있습니다
-          </h2>
-          <p className="mb-[18px] max-w-[65ch] text-[#555]">
-            오디세이 플래닝은 서로 다른 세 가지 5년 계획을 그리며 원하는 삶을
-            탐색하는 방법입니다. 일뿐 아니라 창작, 관계, 휴식을 함께 생각합니다.
-          </p>
-          {[
-            [
-              "A",
-              "현재 방향을 발전시키는 계획",
-              "지금의 삶에서 소중한 것을 지키며 더 나은 방향으로 이어갑니다.",
-            ],
-            [
-              "B",
-              "다른 방향을 탐색하는 계획",
-              "지금의 길을 갈 수 없다면, 또 어떤 가능성이 있을까요?",
-            ],
-            [
-              "C",
-              "원하는 삶에서 출발하는 계획",
-              "돈이나 타인의 시선에서 한 걸음 떨어져 원하는 모습을 그립니다.",
-            ],
-          ].map(([number, title, description]) => (
-            <div
-              className={`grid grid-cols-[25px_1fr] gap-2.5 py-3.5${number === "A" ? "" : " border-t border-[#e5e5e5]"}`}
-              key={number}
+    <div className="page-wrap">
+      <div className="grid gap-6 border-b border-rule pb-8 md:grid-cols-[1.3fr_1fr] md:items-end">
+        <h1 className="page-title sm:text-5xl lg:text-6xl">
+          앞으로의 5년,
+          <br />
+          <span className="relative isolate inline-block">
+            어떤 삶을 살아볼까요?
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 400 18"
+              preserveAspectRatio="none"
+              className="absolute inset-x-0 bottom-0 -z-10 h-4 w-full text-apricot"
             >
-              <span className="pt-[3px] text-[12px] text-[#666]">{number}</span>
-              <div>
-                <h3 className="text-base leading-[1.6] [font-weight:650]">
-                  {title}
-                </h3>
-                <p className="mt-1 text-[14px] text-[#666]">{description}</p>
-              </div>
-            </div>
-          ))}
-        </section>
-        <section className="mt-7 border-t border-[#d4d4d4] pt-6">
-          <h2 className="mb-3.5 text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650]">
-            말로 풀고, 눈으로 보고, 직접 바꿔보세요
-          </h2>
-          <p className="mb-[18px] max-w-[65ch] text-[#555]">
-            10개의 질문에 답하면 AI가 이야기를 정리하고 세 가지 계획을 만듭니다.
-            활동을 더하고 옮기면서 나만의 계획으로 발전시킬 수 있습니다.
-          </p>
-        </section>
-      </section>
-      <section className="min-w-0 overflow-auto border-l border-[#d4d4d4] p-7">
-        <h2 className="text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650]">
-          결과 예시
-        </h2>
-        <p className="mt-6 text-[12px] text-[#666]">
-          일을 이어가며 생활의 여유 만들기
-        </p>
-        <div className="mt-6 border border-[#d4d4d4] p-4">
-          <div className="mt-[18px] mb-3 flex justify-between text-[11px] text-[#666]">
-            <span>1년차</span>
-            <span>3년차</span>
-            <span>5년차</span>
-          </div>
-          {[
-            ["업무 경계 정하기", "0%", "30%"],
-            ["주말 창작 활동", "10%", "50%"],
-            ["가까운 사람들과 시간", "0%", "100%"],
-            ["다른 지역에서 한 달 살기", "65%", "20%"],
-          ].map(([label, left, width]) => (
-            <div className="mt-[9px] text-[12px]" key={label}>
-              {label}
-              <div
-                className="mt-[5px] h-[9px] bg-[#aaa]"
-                style={{ marginLeft: left, width }}
+              <path
+                d="M4 13Q135 -1 396 9M46 15Q254 4 374 12"
+                fill="none"
+                stroke="currentColor"
+                strokeWidth="6"
+                strokeLinecap="round"
               />
-            </div>
-          ))}
-        </div>
-        <section className="mt-7 border-t border-[#d4d4d4] pt-6">
-          <h2 className="mb-3.5 text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650]">
-            이렇게 진행해요
-          </h2>
-          <div className="grid grid-cols-[25px_1fr] gap-2.5 py-3.5">
-            <span>01</span>
-            <div>
-              <h3 className="text-base leading-[1.6] [font-weight:650]">
-                나의 이야기
-              </h3>
-              <p className="mt-1 text-[14px] text-[#666]">
-                음성으로 질문에 답합니다.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-[25px_1fr] gap-2.5 py-3.5 border-t border-[#e5e5e5]">
-            <span>02</span>
-            <div>
-              <h3 className="text-base leading-[1.6] [font-weight:650]">
-                세 가지 미래
-              </h3>
-              <p className="mt-1 text-[14px] text-[#666]">
-                나의 답변으로 서로 다른 계획을 만듭니다.
-              </p>
-            </div>
-          </div>
-          <div className="grid grid-cols-[25px_1fr] gap-2.5 py-3.5 border-t border-[#e5e5e5]">
-            <span>03</span>
-            <div>
-              <h3 className="text-base leading-[1.6] [font-weight:650]">
-                작은 실험부터
-              </h3>
-              <p className="mt-1 text-[14px] text-[#666]">
-                타임라인을 편집하고 먼저 해볼 일을 찾습니다.
-              </p>
-            </div>
-          </div>
+            </svg>
+          </span>
+        </h1>
+        <div className="max-w-[38ch] md:justify-self-end">
+          <p className="mb-4 text-muted-ink">
+            지금을 출발점으로 세 가지 삶을 그리는 오디세이 플래너예요. 열 가지
+            질문에 답하고 나만의 플래너를 만들어 보세요.
+          </p>
           <button
             type="button"
-            className="mt-6 min-h-11 w-full cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+            className="control control-primary"
             onClick={start}
           >
-            시작하기
+            인터뷰 시작 <ArrowRight aria-hidden="true" size={18} />
           </button>
-        </section>
+        </div>
+      </div>
+      <section aria-labelledby="example-title" className="mt-8">
+        <div className="mb-4 flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
+          <h2 id="example-title" className="plan-title">
+            플래너 예시
+          </h2>
+          <p className="text-sm text-muted-ink">
+            한 사람의 지금에서 출발한, 서로 다른 세 가지 삶
+          </p>
+        </div>
+        <div className="grid gap-4 min-[740px]:grid-cols-3">
+          {examples.map(
+            ({ title, premise, years, questions, scores }, index) => (
+              <article
+                key={title}
+                className="sheet grid gap-0 p-4 sm:p-5 min-[740px]:row-span-4 min-[740px]:grid-rows-subgrid"
+              >
+                <header className="pb-4">
+                  <p className="mb-1 text-sm font-semibold text-primary">
+                    {planNames[index]}
+                  </p>
+                  <h3 className="plan-title">{title}</h3>
+                  <p className="mt-2 text-sm text-muted-ink">{premise}</p>
+                </header>
+                <section className="border-t border-rule py-4">
+                  <h4 className="section-title mb-2">5년 타임라인</h4>
+                  <ol className="grid">
+                    {years.map(([work, life], year) => (
+                      <li
+                        key={work}
+                        className="grid grid-cols-[3.35rem_minmax(0,1fr)] gap-2 border-b border-rule py-2 last:border-b-0"
+                      >
+                        <span className="pt-0.5 text-sm font-semibold text-primary">
+                          {year === 0 ? "0년 · 지금" : `${year}년`}
+                        </span>
+                        <dl className="font-record text-[1.125rem] leading-[1.6] wrap-anywhere">
+                          <div>
+                            <dt className="sr-only">일</dt>
+                            <dd>{work}</dd>
+                          </div>
+                          <div>
+                            <dt className="sr-only">개인 생활</dt>
+                            <dd className="text-muted-ink">{life}</dd>
+                          </div>
+                        </dl>
+                      </li>
+                    ))}
+                  </ol>
+                </section>
+                <section className="border-t border-rule py-4">
+                  <h4 className="section-title mb-2">탐색 질문</h4>
+                  <ul className="list-disc space-y-1 pl-5 font-record text-lg leading-relaxed">
+                    {questions.map((question) => (
+                      <li key={question}>{question}</li>
+                    ))}
+                  </ul>
+                </section>
+                <section className="border-t border-rule pt-4">
+                  <h4 className="section-title">자기평가</h4>
+                  <RatingSummary scores={scores} />
+                </section>
+              </article>
+            ),
+          )}
+        </div>
       </section>
     </div>
   );

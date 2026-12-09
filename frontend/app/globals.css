@@ -1,2 +1,74 @@
 @import url("https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/variable/pretendardvariable-dynamic-subset.min.css");
+@import url("https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Dodum&display=swap");
 @import "tailwindcss";
+
+@theme {
+  --color-paper: #faf4ea;
+  --color-sheet: #fffdf8;
+  --color-ink: #2f2421;
+  --color-muted-ink: #6d5a52;
+  --color-primary: #8f3c2b;
+  --color-primary-hover: #763022;
+  --color-apricot: #f5ccb8;
+  --color-rule: #e5d5c7;
+  --color-control-border: #8b7164;
+  --color-focus: #315c51;
+  --color-danger: #9a302d;
+  --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
+  --font-hand: Gaegu, "Gowun Dodum", sans-serif;
+  --font-record: "Gowun Dodum", sans-serif;
+}
+
+@layer base {
+  body {
+    @apply bg-paper font-sans text-base text-ink break-keep;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-focus;
+  }
+  ::selection {
+    @apply bg-apricot text-ink;
+  }
+  button,
+  input,
+  select,
+  textarea {
+    @apply accent-primary;
+  }
+}
+
+@layer components {
+  .page-wrap {
+    @apply mx-auto w-full max-w-[82rem] px-6 py-8 sm:py-12;
+  }
+  .page-title {
+    @apply font-hand text-[2.75rem] leading-[1.15] font-bold text-balance wrap-anywhere;
+  }
+  .plan-title {
+    @apply font-hand text-[2rem] leading-[1.25] font-bold wrap-anywhere;
+  }
+  .sheet {
+    @apply min-w-0 rounded-xl border border-rule bg-sheet;
+  }
+  .control {
+    @apply inline-flex min-h-11 min-w-11 cursor-pointer items-center justify-center gap-2 rounded-lg border border-control-border bg-sheet px-4 py-2 text-base leading-normal font-semibold hover:bg-paper disabled:cursor-default disabled:opacity-50 motion-safe:transition-colors motion-safe:duration-150;
+  }
+  .control-primary {
+    @apply border-primary bg-primary text-white hover:border-primary-hover hover:bg-primary-hover;
+  }
+  .control-quiet {
+    @apply border-transparent bg-transparent hover:bg-paper;
+  }
+  .field {
+    @apply min-h-11 w-full rounded-lg border border-control-border bg-sheet px-3 py-2 text-base text-ink placeholder:text-muted-ink;
+  }
+  .notice-error {
+    @apply rounded-lg border border-danger bg-sheet p-3 text-danger;
+  }
+  .section-title {
+    @apply text-base font-semibold;
+  }
+  .document {
+    @apply mx-auto max-w-[72ch] wrap-anywhere [&>section]:mt-8 [&_h2]:mb-3 [&_h2]:text-xl [&_h2]:font-semibold [&_li+li]:mt-2 [&_p+p]:mt-4 [&_ul]:my-3 [&_ul]:list-disc [&_ul]:pl-6;
+  }
+}

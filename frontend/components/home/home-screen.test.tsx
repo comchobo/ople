@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor } from "@testing-library/react";
+import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/hooks/auth/use-auth";
@@ -37,23 +37,33 @@ function pendingAuth() {
 it("인증 확인 전에 랜딩 화면을 먼저 표시한다", () => {
   pendingAuth();
   renderHome();
-  expect(
-    screen.getByRole("heading", { name: /하나의 정답 대신/ }),
-  ).toBeVisible();
+  expect(screen.getByRole("heading", { name: /앞으로의 5년/ })).toBeVisible();
   expect(screen.queryByText("불러오는 중…")).not.toBeInTheDocument();
+  const plans = screen.getAllByRole("article");
+  expect(plans).toHaveLength(3);
+  for (const plan of plans) {
+    const card = within(plan);
+    expect(
+      card.getByRole("heading", { level: 3 }).textContent.trim().split(/\s+/),
+    ).toHaveLength(6);
+    expect(card.getByText("0년 · 지금", { exact: true })).toBeVisible();
+    expect(card.getByText("5년", { exact: true })).toBeVisible();
+    expect(card.getByRole("heading", { name: "탐색 질문" })).toBeVisible();
+    expect(card.getByRole("heading", { name: "자기평가" })).toBeVisible();
+  }
 });
 
-it("인증 확인 중 시작해도 확인된 사용자는 플래너 목록으로 이동한다", async () => {
+it("인증 확인 중 시작해도 확인된 사용자는 인터뷰로 이동한다", async () => {
   const resolve = pendingAuth();
   const login = vi.fn();
   window.addEventListener("ople:login", login);
   const user = userEvent.setup();
   renderHome();
-  await user.click(
-    screen.getByRole("button", { name: "나의 플래너 시작하기" }),
-  );
+  await user.click(screen.getByRole("button", { name: "인터뷰 시작" }));
   await act(async () => resolve(json(account)));
-  await waitFor(() => expect(routing.push).toHaveBeenCalledWith("/planners"));
+  await waitFor(() =>
+    expect(routing.push).toHaveBeenCalledWith("/planners/new"),
+  );
   expect(login).not.toHaveBeenCalled();
   window.removeEventListener("ople:login", login);
 });
@@ -64,9 +74,7 @@ it("인증 확인 중 시작해도 확인된 비로그인 사용자의 로그인
   window.addEventListener("ople:login", login);
   const user = userEvent.setup();
   renderHome();
-  await user.click(
-    screen.getByRole("button", { name: "나의 플래너 시작하기" }),
-  );
+  await user.click(screen.getByRole("button", { name: "인터뷰 시작" }));
   expect(login).not.toHaveBeenCalled();
   await act(async () => resolve(new Response("{}", { status: 401 })));
   await waitFor(() => expect(login).toHaveBeenCalledTimes(1));

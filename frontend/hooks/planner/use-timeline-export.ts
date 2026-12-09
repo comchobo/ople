@@ -44,8 +44,11 @@ async function exportTimeline(pieces: Piece[], filename: string) {
     context.lineTo((year * width) / 5, height);
     context.stroke();
     context.fillStyle = "#555";
-    context.fillText(`${year + 1}년차`, (year * width) / 5 + 8, 19);
+    context.fillText(`${year}년`, (year * width) / 5 + 8, 19);
   }
+  context.textAlign = "right";
+  context.fillText("5년", width - 8, 19);
+  context.textAlign = "left";
   pieces.forEach((piece, index) => {
     const y = 38 + index * 54,
       left = (piece.start / 60) * width,

@@ -1,6 +1,6 @@
 "use client";
 
-import { Pencil } from "lucide-react";
+import { ArrowLeft, Download, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Piece, Plan, Planner } from "@/api/core";
 import { useTimelineExport } from "@/hooks/planner/use-timeline-export";
@@ -9,6 +9,8 @@ import { PieceEditor } from "./piece-editor";
 import { PlanEditor } from "./plan-editor";
 import { RatingEditor, RatingSummary } from "./rating-editor";
 import { Timeline } from "./timeline";
+
+const planNames = ["첫 번째 플랜", "두 번째 플랜", "세 번째 플랜"];
 
 export function Board({
   planner,
@@ -40,34 +42,28 @@ export function Board({
   }
   return (
     <>
-      <div className="mb-[18px] flex shrink-0 items-center justify-between gap-4">
+      <div className="mb-6 flex flex-wrap items-end justify-between gap-4">
         <div className="min-w-0">
-          <h1 className="mb-1.5 text-[26px] leading-[1.35] tracking-[-1px] [font-weight:650] text-balance [overflow-wrap:anywhere]">
-            {planner.name}
-          </h1>
-          <p className="text-[12px] text-[#666]">
+          <button
+            className="control control-quiet mb-2 px-0"
+            type="button"
+            onClick={list}
+          >
+            <ArrowLeft size={18} aria-hidden="true" /> 내 플래너
+          </button>
+          <h1 className="page-title">{planner.name}</h1>
+          <p className="mt-2 text-sm text-muted-ink">
             {formatDate(planner.created_at)}
           </p>
         </div>
         <div className="flex shrink-0 gap-2">
-          <button
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-            type="button"
-            onClick={list}
-          >
-            내 플래너
-          </button>
-          <button
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-            type="button"
-            onClick={create}
-          >
-            새 플래너
+          <button className="control" type="button" onClick={create}>
+            <Plus size={18} aria-hidden="true" /> 새 인터뷰
           </button>
         </div>
       </div>
       <div
-        className="mb-6 grid shrink-0 grid-cols-3 border-b border-[#333]"
+        className="mb-4 grid grid-cols-3 gap-2"
         role="tablist"
         aria-label="플랜 선택"
       >
@@ -79,40 +75,126 @@ export function Board({
             role="tab"
             aria-selected={active === index}
             aria-controls="plan-panel"
-            className={`min-h-11 cursor-pointer rounded-none border-0 bg-white p-[13px] leading-[1.4] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] ${active === index ? "text-[#222] [font-weight:650] [box-shadow:inset_0_-3px_#222]" : "text-[#666]"}`}
+            tabIndex={active === index ? 0 : -1}
+            className={`control px-1 text-sm ${active === index ? "border-primary bg-apricot hover:bg-apricot" : ""}`}
+            onKeyDown={(event) => {
+              const last = planner.plans.length - 1;
+              const next =
+                event.key === "ArrowRight"
+                  ? (index + 1) % (last + 1)
+                  : event.key === "ArrowLeft"
+                    ? (index + last) % (last + 1)
+                    : event.key === "Home"
+                      ? 0
+                      : event.key === "End"
+                        ? last
+                        : null;
+              if (next === null) return;
+              event.preventDefault();
+              setActive(next);
+              close();
+              document.getElementById(`tab-${next}`)?.focus();
+            }}
             onClick={() => {
               setActive(index);
               close();
             }}
           >
-            {String.fromCharCode(65 + index)} · {item.kind}
+            {planNames[index]}
           </button>
         ))}
       </div>
       <div
-        className="grid min-h-0 flex-1 grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-8"
+        className="sheet grid gap-6 p-4 sm:p-6 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]"
         role="tabpanel"
         id="plan-panel"
         aria-labelledby={`tab-${active}`}
       >
-        <section className="-ml-2 min-h-0 min-w-0 overflow-auto px-2 pb-5 [scrollbar-color:#aaa_#f3f3f3] [scrollbar-width:thin]">
-          <div className="flex items-center justify-between gap-3 pb-4">
-            <h2 className="text-base leading-[1.45] tracking-normal [font-weight:650]">
-              5년의 타임라인
-            </h2>
-            <span className="text-[12px] text-[#666]">
+        <div className="lg:col-span-2">
+          <p className="mb-2 text-sm text-muted-ink">{plan.kind}</p>
+          <div className="flex items-start justify-between gap-3">
+            <h2 className="plan-title">{plan.title}</h2>
+            <button
+              className="control size-11 shrink-0 p-0"
+              type="button"
+              aria-label="플랜 수정"
+              onClick={() => setEditing("plan")}
+            >
+              <Pencil size={17} aria-hidden="true" />
+            </button>
+          </div>
+          {plan.description && (
+            <p className="mt-3 max-w-[65ch] whitespace-pre-wrap font-record text-lg leading-relaxed wrap-anywhere">
+              {plan.description}
+            </p>
+          )}
+        </div>
+        <section className="min-w-0 border-t border-rule pt-4">
+          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
+            <h2 className="section-title">5년 타임라인</h2>
+            <span className="text-sm text-muted-ink">
               길게 눌러 이동 · 양 끝으로 기간 조절
             </span>
           </div>
-          <Timeline
-            key={`${planner.id}-${active}`}
-            pieces={plan.pieces}
-            change={(pieces) => update({ ...plan, pieces })}
-            edit={setPiece}
-          />
+          {plan.pieces.length ? (
+            <>
+              <ol className="mb-4 grid gap-2">
+                {[0, 1, 2, 3, 4].map((year) => {
+                  const pieces = plan.pieces
+                    .filter((item) => Math.floor(item.start / 12) === year)
+                    .sort((a, b) => a.start - b.start);
+                  return (
+                    pieces.length > 0 && (
+                      <li
+                        key={year}
+                        className="grid grid-cols-[3.35rem_minmax(0,1fr)] gap-2 border-b border-rule pb-2"
+                      >
+                        <span className="pt-3 text-sm font-semibold text-primary">
+                          {year ? `${year}년` : "0년 · 지금"}
+                        </span>
+                        <ul>
+                          {pieces.map((item) => (
+                            <li key={item.id}>
+                              <button
+                                type="button"
+                                aria-label={`${item.title} 수정`}
+                                className="min-h-11 w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-paper"
+                                onClick={() => setPiece(item)}
+                              >
+                                <span className="block text-sm text-muted-ink">
+                                  {item.category === "work"
+                                    ? "일"
+                                    : "개인 생활"}{" "}
+                                  · {item.start + 1}개월차부터 · {item.duration}
+                                  개월
+                                </span>
+                                <span className="block font-record text-lg wrap-anywhere">
+                                  {item.title}
+                                </span>
+                              </button>
+                            </li>
+                          ))}
+                        </ul>
+                      </li>
+                    )
+                  );
+                })}
+              </ol>
+              <Timeline
+                key={`${planner.id}-${active}`}
+                pieces={plan.pieces}
+                change={(pieces) => update({ ...plan, pieces })}
+                edit={setPiece}
+              />
+            </>
+          ) : (
+            <p className="py-3 text-muted-ink">
+              아직 기록이 없어요. 첫 활동을 추가해 보세요.
+            </p>
+          )}
           <button
             type="button"
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] mt-3.5"
+            className="control mt-4"
             onClick={() =>
               setPiece({
                 id: crypto.randomUUID(),
@@ -127,32 +209,13 @@ export function Board({
             + 활동 추가
           </button>
         </section>
-        <aside className="min-h-0 min-w-0 overflow-auto pr-2 pb-5 pl-0 [scrollbar-color:#aaa_#f3f3f3] [scrollbar-width:thin]">
-          <p className="mb-[5px] text-[12px] text-[#666]">{plan.kind}</p>
-          <div className="mb-2 flex items-start gap-2">
-            <h2 className="min-w-0 flex-1 pt-[5px] text-xl leading-[1.45] tracking-[-0.5px] [font-weight:650] [overflow-wrap:anywhere]">
-              {plan.title}
-            </h2>
-            <button
-              className="inline-grid min-h-11 w-11 shrink-0 cursor-pointer place-items-center rounded-[3px] border border-[#d4d4d4] bg-white p-0 leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-              type="button"
-              aria-label="플랜 수정"
-              onClick={() => setEditing("plan")}
-            >
-              <Pencil className="size-[15px]" />
-            </button>
-          </div>
-          <p className="mb-5 whitespace-pre-wrap text-sm leading-[1.8] text-[#555] [overflow-wrap:anywhere]">
-            {plan.description}
-          </p>
-          <section className="mt-5 border-t border-[#d4d4d4] pt-4">
+        <aside className="min-w-0 border-t border-rule pt-4">
+          <section>
             <div className="flex items-center justify-between gap-2">
-              <h3 className="text-base leading-[1.6] [font-weight:650]">
-                자가평가
-              </h3>
+              <h3 className="section-title">자기평가</h3>
               <button
                 type="button"
-                className="min-h-11 cursor-pointer rounded-[3px] border border-transparent bg-transparent p-2 leading-[1.4] underline underline-offset-4 hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+                className="control control-quiet"
                 onClick={() => setEditing("rating")}
               >
                 평가하기
@@ -162,7 +225,7 @@ export function Board({
           </section>
           <button
             type="button"
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] mt-6 w-full"
+            className="control mt-6 w-full"
             disabled={exporting}
             onClick={() => {
               void download(
@@ -171,9 +234,14 @@ export function Board({
               );
             }}
           >
+            <Download size={17} aria-hidden="true" />{" "}
             {exporting ? "이미지 생성 중…" : "타임라인 PNG 저장"}
           </button>
-          {error && <p role="alert">{error}</p>}
+          {error && (
+            <p className="notice-error mt-3" role="alert">
+              {error} 다시 시도해 주세요.
+            </p>
+          )}
         </aside>
       </div>
       {piece && (

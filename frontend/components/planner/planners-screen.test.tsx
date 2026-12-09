@@ -131,12 +131,12 @@ it("비로그인 사용자는 홈으로 이동하고 로그인 창을 연다", a
   render(<Application />);
   expect(await screen.findByRole("dialog", { name: "로그인" })).toBeVisible();
   expect(
-    await screen.findByRole("heading", { name: /하나의 정답 대신/ }),
+    await screen.findByRole("heading", { name: /앞으로의 5년/ }),
   ).toBeVisible();
   expect(fetcher.mock.calls.map(([path]) => path)).toEqual(["/api/auth/me"]);
 });
 
-it("홈에서 시작하면 인증된 사용자는 플래너 목록으로 이동한다", async () => {
+it("홈에서 시작하면 인증된 사용자는 인터뷰로 이동한다", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (path) =>
     json(
       path === "/api/auth/me"
@@ -146,11 +146,11 @@ it("홈에서 시작하면 인증된 사용자는 플래너 목록으로 이동�
   );
   const user = userEvent.setup();
   render(<Application initialPath="/" />);
-  await user.click(
-    await screen.findByRole("button", { name: "나의 플래너 시작하기" }),
-  );
+  await user.click(await screen.findByRole("button", { name: "인터뷰 시작" }));
   expect(
-    await screen.findByRole("heading", { name: "내 플래너" }),
+    await screen.findByRole("heading", {
+      name: "지금의 나부터 이야기해 볼까요?",
+    }),
   ).toBeVisible();
 });
 
@@ -166,6 +166,39 @@ it("새 인터뷰 화면은 목록 조회 없이 준비 화면을 표시한다",
   ).toBeEnabled();
   expect(fetcher.mock.calls.map(([path]) => path)).toEqual(["/api/auth/me"]);
 });
+
+it.each(["/", "/planners/new"])(
+  "%s에서 시작한 방문자는 이메일 로그인 후 인터뷰 준비 화면으로 이동한다",
+  async (initialPath) => {
+    const account = { id: "u", email: "hello@example.com", name: "사용자" };
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockImplementation(async (path) =>
+        path === "/api/auth/login"
+          ? json(account)
+          : new Response("{}", { status: 401 }),
+      );
+    const user = userEvent.setup();
+    render(<Application initialPath={initialPath} />);
+    if (initialPath === "/")
+      await user.click(screen.getByRole("button", { name: "인터뷰 시작" }));
+    const dialog = within(
+      await screen.findByRole("dialog", { name: "로그인" }),
+    );
+    await user.type(dialog.getByLabelText("이메일"), account.email);
+    await user.type(dialog.getByLabelText("비밀번호"), "example-password");
+    await user.click(dialog.getByRole("button", { name: "로그인" }));
+    expect(
+      await screen.findByRole("heading", {
+        name: "지금의 나부터 이야기해 볼까요?",
+      }),
+    ).toBeVisible();
+    expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
+      "/api/auth/me",
+      "/api/auth/login",
+    ]);
+  },
+);
 
 it("존재하지 않는 플래너는 목록으로 돌려보낸다", async () => {
   vi.spyOn(globalThis, "fetch").mockImplementation(async (path) =>
