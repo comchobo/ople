@@ -130,12 +130,7 @@ export function Board({
           )}
         </div>
         <section className="min-w-0 border-t border-rule pt-4">
-          <div className="flex flex-wrap items-center justify-between gap-3 pb-4">
-            <h2 className="section-title">5년 타임라인</h2>
-            <span className="text-sm text-muted-ink">
-              길게 눌러 이동 · 양 끝으로 기간 조절
-            </span>
-          </div>
+          <h2 className="section-title mb-4">5년 타임라인</h2>
           {plan.pieces.length ? (
             <>
               <ol className="mb-4 grid gap-2">
@@ -180,6 +175,9 @@ export function Board({
                   );
                 })}
               </ol>
+              <p className="mb-2 text-sm text-muted-ink">
+                아래 막대를 길게 눌러 이동하고, 양 끝을 끌어 기간을 조절하세요.
+              </p>
               <Timeline
                 key={`${planner.id}-${active}`}
                 pieces={plan.pieces}

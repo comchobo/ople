@@ -74,6 +74,7 @@ export function useAccountActions() {
       setAuth(open);
     },
     googleLogin() {
+      consumeGoogleInterview();
       if (!startInterview) return;
       try {
         sessionStorage.setItem(googleInterviewKey, "1");
