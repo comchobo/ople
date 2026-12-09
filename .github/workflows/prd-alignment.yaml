@@ -20,7 +20,7 @@ jobs:
           body = re.sub(r'<!--.*?-->', '', pr['body'] or '', flags=re.S).replace('\r\n', '\n')
           section = re.search(r'^## PRD 정합성[ \t]*\n(.*?)(?=^##? |\Z)', body, re.M | re.S)
           lines = section[1].splitlines() if section else []
-          markers = {f"PRD-Head: {pr['head']['sha']}", f"PRD-Base: {pr['base']['ref']}"}
-          recorded = [s for s in lines if s.startswith(('PRD-Head:', 'PRD-Base:'))]
+          markers = {f"PRD-Head: {pr['head']['sha']}", f"PRD-Base: {pr['base']['ref']}", 'PRD-Verdict: PASS'}
+          recorded = [s for s in lines if s.startswith(('PRD-Head:', 'PRD-Base:', 'PRD-Verdict:'))]
           if sorted(recorded) != sorted(markers) or not any(s.strip() for s in lines if s not in markers):
               sys.exit('현재 커밋과 대상 브랜치를 검토하고 PR 본문의 PRD 정합성 섹션에 결과를 기록하세요.')
