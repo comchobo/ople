@@ -34,6 +34,37 @@ const planner: Planner = {
 };
 
 describe("플래너 편집", () => {
+  it("앞 질문을 비워도 남은 질문의 지우개와 필기 위치가 함께 이동한다", async () => {
+    const change = vi.fn();
+    const point = { x: 10, y: 10, pressure: 0.5 };
+    const first = {
+      ...planner.plans[0],
+      questions: ["질문 A", "질문 B"],
+      ink: {
+        strokes: [[point]],
+        erased_draft: [{ block: "question:1", path: [point] }],
+        anchors: [{ block: "question:1", top: 320 }],
+      },
+    };
+    render(
+      <Board
+        planner={{ ...planner, plans: [first, ...planner.plans.slice(1)] }}
+        change={change}
+        list={vi.fn()}
+        create={vi.fn()}
+      />,
+    );
+    await userEvent.click(screen.getByRole("button", { name: "플랜 수정" }));
+    await userEvent.clear(screen.getByLabelText("질문 1"));
+    await userEvent.click(screen.getByRole("button", { name: "저장" }));
+    const plan = change.mock.calls[0][0].plans[0];
+    expect(plan.questions).toEqual(["질문 B"]);
+    expect(plan.ink.anchors[0]).toEqual({ block: "question:0", top: 320 });
+    expect(plan.ink.erased_draft[0]).toEqual({
+      block: "question:0",
+      path: [point],
+    });
+  });
   it("평가 요약은 0점과 미평가를 구분해 표시한다", () => {
     const { container } = render(
       <RatingSummary scores={{ resources: 0, appeal: 8 }} />,
@@ -88,10 +119,10 @@ describe("플래너 편집", () => {
         create={vi.fn()}
       />,
     );
-    screen.getByRole("tab", { name: "첫 번째 플랜" }).focus();
+    screen.getByRole("tab", { name: /첫 번째 플랜.*플랜 0/ }).focus();
     await user.keyboard("{ArrowRight}");
     expect(
-      screen.getByRole("tab", { name: "두 번째 플랜", selected: true }),
+      screen.getByRole("tab", { name: /두 번째 플랜.*플랜 1/, selected: true }),
     ).toHaveFocus();
     expect(screen.getByRole("heading", { name: "플랜 1" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "+ 활동 추가" }));

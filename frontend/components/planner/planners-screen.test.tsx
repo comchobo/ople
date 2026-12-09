@@ -99,8 +99,12 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   render(<Application />);
   await user.click(await screen.findByRole("button", { name: "나의 계획" }));
   await user.click(await screen.findByRole("button", { name: "플랜 수정" }));
-  await user.clear(screen.getByLabelText("제목"));
-  await user.type(screen.getByLabelText("제목"), "중요한 수정");
+  await user.clear(screen.getByLabelText("여섯 어절 제목"));
+  await user.type(screen.getByLabelText("여섯 어절 제목"), "중요한 수정");
+  await user.type(
+    screen.getByLabelText("질문 1"),
+    "가장 먼저 시도하고 싶은 일은?",
+  );
   await user.click(screen.getByRole("button", { name: "저장" }));
   await waitFor(() => expect(completeSave).toBeDefined());
   const readsBefore = fetcher.mock.calls.filter(
@@ -125,6 +129,7 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual({ name: "새 이름" });
   expect(stored.plans[0].title).toBe("중요한 수정");
+  expect(stored.plans[0].questions).toEqual(["가장 먼저 시도하고 싶은 일은?"]);
   expect(
     screen.queryByText(/저장 중|저장됨|저장 실패/),
   ).not.toBeInTheDocument();

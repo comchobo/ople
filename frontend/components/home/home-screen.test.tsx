@@ -34,15 +34,17 @@ function pendingAuth() {
   return (response: Response) => resolve(response);
 }
 
-it("인증 확인 전에 랜딩 화면을 먼저 표시한다", () => {
+it("인증 확인 전에도 세 예시의 워크시트를 열 수 있다", async () => {
   pendingAuth();
   renderHome();
   expect(screen.getByRole("heading", { name: /앞으로의 5년/ })).toBeVisible();
   expect(screen.queryByText("불러오는 중…")).not.toBeInTheDocument();
-  const plans = screen.getAllByRole("article");
+  const plans = screen.getAllByRole("button", { name: /번째 플랜/ });
   expect(plans).toHaveLength(3);
   for (const plan of plans) {
-    const card = within(plan);
+    await userEvent.click(plan);
+    expect(plan).toHaveAttribute("aria-pressed", "true");
+    const card = within(screen.getByRole("article"));
     expect(
       card.getByRole("heading", { level: 3 }).textContent.trim().split(/\s+/),
     ).toHaveLength(6);

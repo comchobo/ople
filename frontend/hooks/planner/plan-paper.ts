@@ -6,6 +6,7 @@ import type {
   PlanInk,
 } from "@/api/core";
 import { ratingLabels, ratingValue, scales, scoreKeys } from "./plan-ratings";
+import { milestones, paperPrompt, yearLabel, years } from "./worksheet";
 
 export const paperWidth = 800;
 export const paperMaxHeight = 100000;
@@ -14,6 +15,7 @@ export type PaperBlock = {
   top: number;
   bottom: number;
   erasable: boolean;
+  alias?: string;
 };
 
 export function resolveStrokes(
@@ -21,6 +23,7 @@ export function resolveStrokes(
   blocks: PaperBlock[],
 ) {
   const positions = new Map(blocks.map(({ id, top }) => [id, top]));
+  for (const b of blocks) if (b.alias) positions.set(b.alias, b.top);
   return (
     ink?.strokes.map((stroke, index) => {
       const anchor = ink.anchors?.[index];
@@ -58,7 +61,7 @@ const label = '16px "Pretendard Variable", Pretendard, sans-serif';
 
 export async function loadPaperFonts(plan: Plan) {
   const text = [
-    plan.kind,
+    paperPrompt(plan),
     plan.title,
     plan.description,
     ...(plan.questions ?? []),
@@ -165,7 +168,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     }
     if (block) blocks.push({ id: block, top, bottom: y, erasable });
   }
-  text(plan.kind, label, { block: "plan-kind", erasable: false });
+  text(paperPrompt(plan), label, { block: "plan-kind", erasable: false });
   text(plan.title, title, { block: "title", spacing: 44 });
   if (plan.description) text(plan.description, body, { block: "description" });
   y += 16;
@@ -174,19 +177,19 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     spacing: 44,
     erasable: false,
   });
-  const pieces = [...plan.pieces].sort((a, b) => a.start - b.start);
-  for (let year = 0; year <= 5; year++) {
-    text(year === 0 ? "0년 · 지금" : `${year}년`, label, {
+  for (const year of years) {
+    text(yearLabel(year), label, {
       block: `year:${year}`,
       erasable: false,
     });
-    const events = pieces.filter((piece) =>
-      year === 5
-        ? piece.start + piece.duration === 60
-        : Math.floor(piece.start / 12) === year,
-    );
+    const events = milestones(plan.pieces, year, plan.template_version);
     for (const piece of events) {
-      const key = `piece:${year === 5 ? "end" : "start"}:${piece.id}`;
+      // Only a repeated endpoint needs a second anchor. A final-month event
+      // keeps its primary anchor when moved between the last two year rows.
+      const endpoint =
+        year === 5 && !(plan.template_version === 1 && piece.start === 59);
+      const key = `piece:${endpoint ? "end" : "start"}:${piece.id}`;
+      const firstBlock = blocks.length;
       text(
         `${piece.category === "work" ? "일" : "개인 생활"} · ${piece.start + 1}개월차부터 · ${piece.duration}개월`,
         label,
@@ -195,6 +198,11 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
       text(piece.title, body, { x: 56, block: `${key}:title` });
       if (piece.description)
         text(piece.description, body, { x: 56, block: `${key}:description` });
+      if (year === 5 && !endpoint) {
+        for (const b of blocks.slice(firstBlock)) {
+          b.alias = b.id.replace("piece:start:", "piece:end:");
+        }
+      }
     }
     y += 8;
   }
@@ -248,6 +256,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
   paintLines(true);
   context.globalCompositeOperation = "destination-out";
   const bounds = new Map(blocks.map((block) => [block.id, block]));
+  for (const b of blocks) if (b.alias) bounds.set(b.alias, b);
   for (const erase of plan.ink?.erased_draft ?? []) {
     const block = bounds.get(erase.block);
     if (!block?.erasable) continue;

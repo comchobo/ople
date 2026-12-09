@@ -4,14 +4,17 @@ import { ArrowLeft, Download, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Piece, Plan, Planner } from "@/api/core";
 import { useTimelineExport } from "@/hooks/planner/use-timeline-export";
+import { paths } from "@/hooks/planner/worksheet";
 import { formatDate } from "@/lib/date";
 import { PieceEditor } from "./piece-editor";
 import { PlanCanvas } from "./plan-canvas";
 import { PlanEditor } from "./plan-editor";
-import { RatingEditor, RatingSummary } from "./rating-editor";
+import { RatingEditor } from "./rating-editor";
+import { PlannerReflection } from "./reflection";
 import { Timeline } from "./timeline";
+import { Worksheet } from "./worksheet";
 
-const planNames = ["첫 번째 플랜", "두 번째 플랜", "세 번째 플랜"];
+const planNames = paths.map((path) => path.name);
 
 export function Board({
   planner,
@@ -30,11 +33,19 @@ export function Board({
   const [paperMode, setPaperMode] = useState<boolean | null>(null);
   const plan = planner.plans[active];
   const paper = paperMode ?? Boolean(plan.ink);
-  function update(value: Plan) {
+  function update(value: Plan, retainedSlots?: number[]) {
     if (value.ink && value.ink === plan.ink) {
       const changed = new Set<string>();
       if (value.title !== plan.title) changed.add("title");
       if (value.description !== plan.description) changed.add("description");
+      const renamed = new Map<string, string | null>();
+      if (retainedSlots)
+        (plan.questions ?? []).forEach((q, index) => {
+          const next = retainedSlots.indexOf(index);
+          const key = `question:${index}`;
+          renamed.set(key, next < 0 ? null : `question:${next}`);
+          if (value.questions?.[next] !== q) changed.add(key);
+        });
       const pieces = new Map(value.pieces.map((item) => [item.id, item]));
       for (const item of plan.pieces) {
         const next = pieces.get(item.id);
@@ -51,14 +62,22 @@ export function Board({
             changed.add(`${key}:time`);
         }
       }
-      if (changed.size)
+      if (changed.size || renamed.size)
         value = {
           ...value,
           ink: {
             ...value.ink,
-            erased_draft: value.ink.erased_draft.filter(
-              ({ block }) => !changed.has(block),
-            ),
+            erased_draft: value.ink.erased_draft
+              .filter(({ block }) => !changed.has(block))
+              .map((item) => ({
+                ...item,
+                block: renamed.get(item.block) ?? item.block,
+              })),
+            anchors: value.ink.anchors?.map((anchor) => {
+              if (!anchor || !renamed.has(anchor.block)) return anchor;
+              const block = renamed.get(anchor.block);
+              return block ? { ...anchor, block } : null;
+            }),
           },
         };
     }
@@ -135,7 +154,12 @@ export function Board({
               close();
             }}
           >
-            {planNames[index]}
+            <span className="grid gap-1 py-1">
+              <span>{planNames[index]}</span>
+              <span className="font-record text-muted-ink wrap-anywhere">
+                {item.title || "제목 미작성"}
+              </span>
+            </span>
           </button>
         ))}
       </div>
@@ -146,10 +170,10 @@ export function Board({
         aria-labelledby={`tab-${active}`}
       >
         <div className="lg:col-span-2">
-          <p className="mb-2 text-sm text-muted-ink">{plan.kind}</p>
+          <p className="mb-2 text-sm text-muted-ink">{paths[active].prompt}</p>
           <div className="flex flex-wrap items-start justify-between gap-3">
             <h2 className="plan-title">
-              {paper ? planNames[active] : plan.title}
+              {paper ? planNames[active] : plan.title || "제목 미작성"}
             </h2>
             <button
               className="control ml-auto"
@@ -183,119 +207,58 @@ export function Board({
             />
           </div>
         ) : (
-          <>
-            <section className="min-w-0 border-t border-rule pt-4">
-              <h2 className="section-title mb-4">5년 타임라인</h2>
-              {plan.pieces.length ? (
+          <div className="lg:col-span-2">
+            <Worksheet
+              plan={plan}
+              edit={setPiece}
+              timelineTools={
                 <>
-                  <ol className="mb-4 grid gap-2">
-                    {[0, 1, 2, 3, 4, 5].map((year) => {
-                      const pieces = plan.pieces
-                        .filter((item) =>
-                          year === 5
-                            ? item.start + item.duration === 60
-                            : Math.floor(item.start / 12) === year,
-                        )
-                        .sort((a, b) => a.start - b.start);
-                      return (
-                        pieces.length > 0 && (
-                          <li
-                            key={year}
-                            className="grid grid-cols-[3.35rem_minmax(0,1fr)] gap-2 border-b border-rule pb-2"
-                          >
-                            <span className="pt-3 text-sm font-semibold text-primary">
-                              {year ? `${year}년` : "0년 · 지금"}
-                            </span>
-                            <ul>
-                              {pieces.map((item) => (
-                                <li key={item.id}>
-                                  <button
-                                    type="button"
-                                    aria-label={`${item.title} 수정`}
-                                    className="min-h-11 w-full cursor-pointer rounded-lg px-2 py-2 text-left hover:bg-paper"
-                                    onClick={() => setPiece(item)}
-                                  >
-                                    <span className="block text-sm text-muted-ink">
-                                      {item.category === "work"
-                                        ? "일"
-                                        : "개인 생활"}{" "}
-                                      · {item.start + 1}개월차부터 ·{" "}
-                                      {item.duration}
-                                      개월
-                                    </span>
-                                    <span className="block font-record text-lg wrap-anywhere">
-                                      {item.title}
-                                    </span>
-                                  </button>
-                                </li>
-                              ))}
-                            </ul>
-                          </li>
-                        )
-                      );
-                    })}
-                  </ol>
-                  <p className="mb-2 text-sm text-muted-ink">
-                    아래 막대를 길게 눌러 이동하고, 양 끝을 끌어 기간을
-                    조절하세요.
-                  </p>
-                  <Timeline
-                    key={`${planner.id}-${active}`}
-                    pieces={plan.pieces}
-                    change={(pieces) => update({ ...plan, pieces })}
-                    edit={setPiece}
-                  />
-                </>
-              ) : (
-                <p className="py-3 text-muted-ink">
-                  아직 기록이 없어요. 첫 활동을 추가해 보세요.
-                </p>
-              )}
-              <button
-                type="button"
-                className="control mt-4"
-                onClick={() =>
-                  setPiece({
-                    id: crypto.randomUUID(),
-                    title: "",
-                    description: "",
-                    category: "work",
-                    start: 0,
-                    duration: 6,
-                  })
-                }
-              >
-                + 활동 추가
-              </button>
-              <section className="mt-6 border-t border-rule pt-4">
-                <h3 className="section-title mb-2">탐색 질문</h3>
-                {plan.questions?.length ? (
-                  <ul className="list-disc space-y-1 pl-5 font-record text-lg wrap-anywhere">
-                    {plan.questions.map((question) => (
-                      <li key={question}>{question}</li>
-                    ))}
-                  </ul>
-                ) : (
-                  <p className="text-muted-ink">아직 탐색 질문이 없어요.</p>
-                )}
-              </section>
-            </section>
-            <aside className="min-w-0 border-t border-rule pt-4">
-              <section>
-                <div className="flex items-center justify-between gap-2">
-                  <h3 className="section-title">자기평가</h3>
+                  {plan.pieces.length > 0 && (
+                    <details className="mt-4">
+                      <summary className="cursor-pointer py-2 text-sm font-semibold">
+                        월 단위로 기간 조절
+                      </summary>
+                      <p className="mb-2 text-sm text-muted-ink">
+                        아래 막대를 길게 눌러 이동하고, 양 끝을 끌어 기간을
+                        조절하세요.
+                      </p>
+                      <Timeline
+                        key={`${planner.id}-${active}`}
+                        pieces={plan.pieces}
+                        change={(pieces) => update({ ...plan, pieces })}
+                        edit={setPiece}
+                      />
+                    </details>
+                  )}
                   <button
                     type="button"
-                    className="control control-quiet"
-                    onClick={() => setEditing("rating")}
+                    className="control mt-4"
+                    onClick={() =>
+                      setPiece({
+                        id: crypto.randomUUID(),
+                        title: "",
+                        description: "",
+                        category: "work",
+                        start: 0,
+                        duration: 6,
+                      })
+                    }
                   >
-                    평가하기
+                    + 활동 추가
                   </button>
-                </div>
-                <RatingSummary scores={plan.scores} />
-              </section>
-            </aside>
-          </>
+                </>
+              }
+              rate={
+                <button
+                  type="button"
+                  className="control control-quiet"
+                  onClick={() => setEditing("rating")}
+                >
+                  평가하기
+                </button>
+              }
+            />
+          </div>
         )}
         <div className="lg:col-span-2">
           <PlanDownload
@@ -305,6 +268,7 @@ export function Board({
           />
         </div>
       </div>
+      <PlannerReflection planner={planner} />
       {piece && (
         <PieceEditor
           piece={piece}
@@ -347,8 +311,8 @@ export function Board({
         <PlanEditor
           plan={plan}
           close={close}
-          save={(value) => {
-            update(value);
+          save={(value, retainedSlots) => {
+            update(value, retainedSlots);
             close();
           }}
         />

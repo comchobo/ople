@@ -43,6 +43,13 @@ export function PlannerList({
                 <p className="mx-2 text-sm text-muted-ink">
                   {formatDate(planner.created_at)}
                 </p>
+                <ul className="mx-2 mt-2 grid gap-1 font-record text-muted-ink">
+                  {planner.plans.map((plan) => (
+                    <li key={plan.kind} className="wrap-anywhere">
+                      {plan.title || "제목 미작성"}
+                    </li>
+                  ))}
+                </ul>
               </div>
               <div className="col-start-2 flex flex-wrap items-start gap-2 sm:col-start-3">
                 <button

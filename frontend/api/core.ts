@@ -21,6 +21,7 @@ export type PlanInk = {
   anchors?: (StrokeAnchor | null)[];
 };
 export type Plan = {
+  template_version?: 1;
   kind: string;
   title: string;
   description: string;
@@ -30,12 +31,14 @@ export type Plan = {
   ink?: PlanInk | null;
 };
 export type Planner = {
+  reflection?: Partial<Reflection>;
   id: string;
   name: string;
   created_at: string;
   is_favorite: boolean;
   plans: Plan[];
 };
+export type Reflection = { scene: string; experiment: string };
 export type Job = {
   id: string;
   status: "pending" | "running" | "failed" | "completed";

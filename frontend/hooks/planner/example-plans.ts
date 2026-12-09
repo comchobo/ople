@@ -1,6 +1,7 @@
-export const planNames = ["첫 번째 플랜", "두 번째 플랜", "세 번째 플랜"];
+import type { Plan } from "@/api/core";
+import { paths } from "./worksheet";
 
-export const examples = [
+const entries = [
   {
     title: "좋은 질문으로 더 나은 제품을 만들다",
     premise: "지금의 일을 이어가는 삶",
@@ -53,3 +54,22 @@ export const examples = [
     scores: { resources: 0, appeal: 9, confidence: 4, coherence: 7 },
   },
 ];
+
+export const examples: Plan[] = entries.map((entry, index) => ({
+  kind: paths[index].id,
+  template_version: 1,
+  title: entry.title,
+  description: entry.premise,
+  questions: entry.questions,
+  scores: entry.scores,
+  pieces: entry.years.flatMap((pair, year) =>
+    pair.map((title, column) => ({
+      id: `example-${index}-${year}-${column}`,
+      title,
+      description: "",
+      category: column === 0 ? "work" : "rest",
+      start: Math.min(59, year * 12),
+      duration: 1,
+    })),
+  ),
+}));

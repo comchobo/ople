@@ -1,5 +1,21 @@
 import { ApiError } from "@/lib/api-error";
-import { api, type Plan, type Planner } from "./core";
+import { api, type Plan, type Planner, type Reflection } from "./core";
+
+export function saveReflection(
+  id: string,
+  previous: Reflection,
+  value: Reflection,
+) {
+  return api<Reflection>(
+    `/planners/${encodeURIComponent(id)}/reflection`,
+    { previous, value },
+    "PATCH",
+  );
+}
+
+export function readReflection(id: string) {
+  return api<Reflection>(`/planners/${encodeURIComponent(id)}/reflection`);
+}
 
 export function listPlanners() {
   return api<Planner[]>("/planners");

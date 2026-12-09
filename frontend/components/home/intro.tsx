@@ -1,8 +1,11 @@
 import { ArrowRight } from "lucide-react";
-import { RatingSummary } from "@/components/planner/rating-editor";
-import { examples, planNames } from "./examples";
+import { useState } from "react";
+import { Worksheet } from "@/components/planner/worksheet";
+import { examples } from "@/hooks/planner/example-plans";
+import { paths } from "@/hooks/planner/worksheet";
 
 export function Intro({ start }: { start: () => void }) {
+  const [active, setActive] = useState(0);
   return (
     <div className="page-wrap">
       <div className="grid gap-6 border-b border-rule pb-8 md:grid-cols-[1.3fr_1fr] md:items-end">
@@ -51,60 +54,25 @@ export function Intro({ start }: { start: () => void }) {
           </p>
         </div>
         <div className="grid gap-4 min-[740px]:grid-cols-3">
-          {examples.map(
-            ({ title, premise, years, questions, scores }, index) => (
-              <article
-                key={title}
-                className="sheet grid gap-0 p-4 sm:p-5 min-[740px]:row-span-4 min-[740px]:grid-rows-subgrid"
-              >
-                <header className="pb-4">
-                  <p className="mb-1 text-sm font-semibold text-primary">
-                    {planNames[index]}
-                  </p>
-                  <h3 className="plan-title">{title}</h3>
-                  <p className="mt-2 text-sm text-muted-ink">{premise}</p>
-                </header>
-                <section className="border-t border-rule py-4">
-                  <h4 className="section-title mb-2">5년 타임라인</h4>
-                  <ol className="grid">
-                    {years.map(([work, life], year) => (
-                      <li
-                        key={work}
-                        className="grid grid-cols-[3.35rem_minmax(0,1fr)] gap-2 border-b border-rule py-2 last:border-b-0"
-                      >
-                        <span className="pt-0.5 text-sm font-semibold text-primary">
-                          {year === 0 ? "0년 · 지금" : `${year}년`}
-                        </span>
-                        <dl className="font-record text-[1.125rem] leading-[1.6] wrap-anywhere">
-                          <div>
-                            <dt className="sr-only">일</dt>
-                            <dd>{work}</dd>
-                          </div>
-                          <div>
-                            <dt className="sr-only">개인 생활</dt>
-                            <dd className="text-muted-ink">{life}</dd>
-                          </div>
-                        </dl>
-                      </li>
-                    ))}
-                  </ol>
-                </section>
-                <section className="border-t border-rule py-4">
-                  <h4 className="section-title mb-2">탐색 질문</h4>
-                  <ul className="list-disc space-y-1 pl-5 font-record text-lg leading-relaxed">
-                    {questions.map((question) => (
-                      <li key={question}>{question}</li>
-                    ))}
-                  </ul>
-                </section>
-                <section className="border-t border-rule pt-4">
-                  <h4 className="section-title">자기평가</h4>
-                  <RatingSummary scores={scores} />
-                </section>
-              </article>
-            ),
-          )}
+          {examples.map((plan, index) => (
+            <button
+              key={plan.kind}
+              type="button"
+              aria-controls="example-sheet"
+              aria-pressed={active === index}
+              onClick={() => setActive(index)}
+              className={`sheet grid gap-2 p-4 text-left hover:border-primary ${active === index ? "border-primary" : ""}`}
+            >
+              <span className="text-sm text-primary">{paths[index].name}</span>
+              <span className="font-record text-xl">{plan.title}</span>
+            </button>
+          ))}
         </div>
+        <article id="example-sheet" className="sheet mt-4 p-4 sm:p-6">
+          <h3 className="plan-title">{examples[active].title}</h3>
+          <p className="mb-6 mt-2 text-muted-ink">{paths[active].prompt}</p>
+          <Worksheet plan={examples[active]} heading="h4" />
+        </article>
       </section>
     </div>
   );
