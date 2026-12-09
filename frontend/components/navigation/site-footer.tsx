@@ -28,8 +28,7 @@ export function SiteFooter() {
             width={52}
             height={32}
             loading="eager"
-          />{" "}
-          오디세이 플래너
+          />
         </span>
         <nav className="flex flex-wrap gap-x-5" aria-label="서비스 정책">
           <a
