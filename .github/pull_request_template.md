@@ -10,6 +10,10 @@
 
 어떻게 검증했는지 적어 주세요. 실행한 명령이나 결과를 포함해 주세요.
 
+## PRD 정합성
+
+<!-- .agents/skills/verify-prd-alignment/SKILL.md에 따라 검토한 요구사항·구현·검증 근거 또는 제품 영향이 없는 이유를 적고 PRD-Head 및 PRD-Base 줄을 추가하세요. -->
+
 ## 체크리스트
 
 - [ ] `pnpm exec biome check .` 통과

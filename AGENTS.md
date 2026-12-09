@@ -13,6 +13,7 @@
 ## Documents
 
 - Consult [PRD.md](PRD.md) when you need to clarify product behavior, user flows, or terminology.
+- Before opening a PR or updating its commits or target branch, run the [PRD alignment review](.agents/skills/verify-prd-alignment/SKILL.md).
 - Consult [DESIGN.md](DESIGN.md) when implementing or changing UI, visual styles, or interactions.
 
 ## Backend
