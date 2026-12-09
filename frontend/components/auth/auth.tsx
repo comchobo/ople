@@ -1,6 +1,7 @@
 "use client";
 
 import { Eye, EyeOff } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import { googleLoginUrl, login, signup, verifyEmail } from "@/api/auth";
 import type { User } from "@/api/core";
@@ -23,6 +24,7 @@ export function Auth({
   const [code, setCode] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const [verified, setVerified] = useState(false);
   const [cooldown, setCooldown] = useState(0);
   useEffect(() => {
     if (!cooldown) return;
@@ -48,10 +50,14 @@ export function Auth({
     setBusy(true);
     setError("");
     try {
-      const user = await (mode === "verify"
-        ? verifyEmail(email, code)
-        : login(email, password));
-      loggedIn(user);
+      if (mode === "verify") {
+        await verifyEmail(email, code);
+        setPassword("");
+        setPasswordVisible(false);
+        setCode("");
+        setVerified(true);
+        setMode("login");
+      } else loggedIn(await login(email, password));
     } catch (cause) {
       setError((cause as Error).message);
     } finally {
@@ -112,6 +118,11 @@ export function Auth({
         또는 이메일로 계속하기
       </p>
       <form onSubmit={submit}>
+        {verified && mode === "login" && (
+          <p className="mt-4 text-sm" role="status">
+            가입을 완료했어요. 로그인해 주세요.
+          </p>
+        )}
         <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="email">
           이메일
         </label>
@@ -203,6 +214,15 @@ export function Auth({
                 : "인증하고 가입하기"}
         </button>
       </form>
+      {mode === "login" && (
+        <Link
+          className="control control-quiet mt-4 underline underline-offset-4"
+          href="/reset-password"
+          onClick={close}
+        >
+          비밀번호 재설정
+        </Link>
+      )}
       <button
         className="control control-quiet mt-4 underline underline-offset-4"
         type="button"

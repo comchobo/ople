@@ -1,5 +1,6 @@
 from datetime import datetime
 
+from sqlalchemy import DateTime
 from sqlmodel import Field, SQLModel
 
 
@@ -22,3 +23,9 @@ class OAuthAttempt(SQLModel, table=True):
     nonce: str
     verifier: str
     expires_at: datetime
+
+
+class PasswordReset(SQLModel, table=True):
+    user_id: str = Field(primary_key=True, foreign_key="user.id", ondelete="CASCADE")
+    token_hash: str = Field(unique=True)
+    expires_at: datetime = Field(sa_type=DateTime(timezone=True))
