@@ -2,7 +2,7 @@ from copy import deepcopy
 
 from fastapi import HTTPException
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
-from sqlmodel import Session, col, select
+from sqlmodel import Session, select
 
 from models.planners import Planner
 from utils.clock import now
@@ -45,15 +45,17 @@ def _rollback(db: Session):
 
 def duplicate_planner(db: Session, user_id: str, planner_id: str, name: str | None):
     try:
+        # Hold a shared parent lock only while reading the multi-table snapshot.
         source = db.exec(
-            select(col(Planner.name), col(Planner.plans)).where(
-                Planner.id == planner_id, Planner.user_id == user_id
-            )
+            select(Planner)
+            .where(Planner.id == planner_id, Planner.user_id == user_id)
+            .with_for_update(read=True)
+            .execution_options(populate_existing=True)
         ).one_or_none()
         if source is None:
             raise HTTPException(404, "항목을 찾을 수 없습니다.")
-        source_name, source_plans = source
-        plans = deepcopy(source_plans)
+        source_name, plans = source.name, deepcopy(source.plans)
+        db.rollback()  # End the read-only snapshot before attempting the independent insert.
         for plan in plans:
             ids = {}
             for piece in plan["pieces"]:

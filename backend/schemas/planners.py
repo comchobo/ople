@@ -2,6 +2,7 @@ from typing import Annotated, Literal
 
 from pydantic import Field, StringConstraints, model_validator
 
+from models.plan_kinds import KINDS
 from schemas.common import StrictModel
 
 Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=100)]
@@ -28,9 +29,6 @@ class Scores(StrictModel):
     appeal: int | None = Field(default=None, ge=0, le=10, strict=True)
     confidence: int | None = Field(default=None, ge=0, le=10, strict=True)
     coherence: int | None = Field(default=None, ge=0, le=10, strict=True)
-
-
-KINDS = ["현재 방향을 발전시키는 계획", "다른 방향을 탐색하는 계획", "원하는 삶에서 출발하는 계획"]
 
 
 class InkPoint(StrictModel):

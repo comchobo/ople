@@ -8,7 +8,7 @@ from services.planner import generations
 def test_startup_marks_interrupted_jobs_as_failed(database, db, monkeypatch):
     monkeypatch.setattr(generations, "engine", database)
     jobs = [
-        Generation(user_id="user", status=status, payload={})
+        Generation(user_id="user", status=status)
         for status in ("pending", "running", "completed", "failed")
     ]
     db.add_all(jobs)

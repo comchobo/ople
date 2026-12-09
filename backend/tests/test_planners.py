@@ -78,7 +78,7 @@ def test_generation_failure_retry_and_idempotent_completion(db, database, monkey
     user = User(email="one@example.com", name="one")
     db.add(user)
     db.commit()
-    job = Generation(user_id=user.id, payload={"summary": "나의 이야기"})
+    job = Generation(user_id=user.id, summary="나의 이야기")
     db.add(job)
     db.commit()
     monkeypatch.setattr(generations, "engine", database)

@@ -58,6 +58,47 @@ def duplicate(client, source, body):
     return client.post(f"/api/planners/{source.id}/duplicate", json=body)
 
 
+def test_edit_response_is_the_committed_snapshot(client, db, database, source):
+    planner_id = source.id
+    previous = source.plans[1]
+    changed = {**previous, "title": "먼저 저장"}
+
+    @event.listens_for(db, "after_commit", once=True)
+    def remove_ink_after_save(_):
+        with Session(database) as other:
+            planner = other.get(Planner, planner_id)
+            assert planner is not None
+            plans = planner.plans
+            plans[1].pop("ink")
+            planner.replace_plans(plans)
+            other.commit()
+
+    response = client.patch(
+        f"/api/planners/{planner_id}/plans",
+        json={"edits": [{"index": 1, "previous": previous, "value": changed}]},
+    )
+    assert response.is_success and response.json()["plans"][1] == changed
+
+
+def test_title_edit_preserves_saved_strokes(client, database, source):
+    previous = source.plans[1]
+    writes = []
+
+    @event.listens_for(database, "before_cursor_execute")
+    def observe(_conn, _cursor, statement, *_):
+        if statement.startswith(("INSERT", "DELETE", "UPDATE")) and "stroke" in statement.lower():
+            writes.append(statement)
+
+    response = client.patch(
+        f"/api/planners/{source.id}/plans",
+        json={
+            "edits": [{"index": 1, "previous": previous, "value": {**previous, "title": "새 제목"}}]
+        },
+    )
+    assert response.is_success and response.json()["plans"][1]["ink"] == previous["ink"]
+    assert writes == []
+
+
 def test_plan_edits_preserve_other_saved_plans_and_reject_stale_same_plan(client, source):
     root = f"/api/planners/{source.id}"
     old = deepcopy(source.plans)
@@ -104,11 +145,13 @@ def test_copy_has_new_ids_utc_time_and_independent_content(client, db, database,
     )
     job = Generation(
         user_id=source.user_id,
+        recording_id=recording.id,
         planner_id=source.id,
         status="completed",
-        payload={"recording_id": recording.id},
     )
-    db.add_all([job, recording])
+    db.add(recording)
+    db.flush()
+    db.add(job)
     db.commit()
     before = now()
     response = duplicate(client, source, {})
@@ -224,7 +267,7 @@ def test_copy_of_snapshot_survives_concurrent_change(client, db, database, sourc
                 other.delete(planner)
             else:
                 planner.name = "조회 이후"
-                planner.plans = []
+                planner.replace_plans([])
             other.commit()
 
     response = duplicate(client, source, {})

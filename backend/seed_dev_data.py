@@ -227,10 +227,8 @@ def ensure_dev_data(db: Session) -> tuple[int, int]:
                     id=generation_id,
                     user_id=user.id,
                     status=status,
-                    payload={
-                        "interview_id": f"dev-interview-{index + 1}",
-                        "summary": summary,
-                    },
+                    interview_id=f"dev-interview-{index + 1}",
+                    summary=summary,
                     planner_id=planner_id,
                     error=error,
                     attempt="dev-attempt" if status == "completed" else None,

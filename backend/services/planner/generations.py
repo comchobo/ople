@@ -6,7 +6,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlmodel import Session, col, select
 
 from db import engine
-from models.generations import Generation
+from models.generations import Generation, GenerationAnswer
 from models.planners import Planner
 from models.recordings import Recording
 from models.users import User
@@ -66,10 +66,10 @@ def recorded_completion(db: Session, user_id: str, job_id: str, interview_id: st
     job = db.get(Generation, job_id)
     if not job:
         return None
-    if job.user_id != user_id or job.payload.get("interview_id") != interview_id:
+    if job.user_id != user_id or job.interview_id != interview_id:
         raise HTTPException(404, "작업을 찾을 수 없습니다.")
-    final = job.payload["answers"][-1]
-    return job, final["recording_id"], final["answer"]
+    final = job.answers[-1]
+    return job, final.recording_id, final.answer
 
 
 def create_job(db: Session, user: User, job_id: str, body: Generate):
@@ -81,7 +81,12 @@ def create_job(db: Session, user: User, job_id: str, body: Generate):
     if job:
         return owned(db, Generation, job_id, user.id)
     validate_recordings(db, user, body)
-    job = Generation(id=job_id, user_id=user.id, payload=body.model_dump(exclude_none=True))
+    job = Generation(
+        id=job_id, user_id=user.id, interview_id=body.interview_id, summary=body.summary
+    )
+    job.answers = [
+        GenerationAnswer(position=i, **answer.model_dump()) for i, answer in enumerate(body.answers)
+    ]
     db.add(job)
     try:
         db.commit()
@@ -134,7 +139,7 @@ def run_generation(job_id: str, user_id: str):
         attempt = uid()
         job.status, job.attempt, job.error = "running", attempt, None
         job.updated_at = now()
-        payload = job.payload
+        payload = job.request_payload()
         db.add(job)
         db.commit()
     try:
