@@ -25,3 +25,7 @@
 - Keep `components/` for React component modules and their tests.
 - Always use TailwindCSS for styling.
 - When making UI changes, attach screenshots to the PR body.
+
+## Pull Requests
+
+- Before opening a PR, inspect the full diff against the target branch's merge base. Run the `refine-prd-md` skill and follow its independent verification gate if the diff changes `PRD.md` or this verification procedure, or may affect product behavior (including through shared code).
