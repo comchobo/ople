@@ -15,7 +15,15 @@ export function login(email: string, password: string) {
 }
 
 export function verifyEmail(email: string, code: string) {
-  return api<User>("/auth/verify", { email, code });
+  return api<{ ok: boolean }>("/auth/verify", { email, code });
+}
+
+export function requestPasswordReset(email: string) {
+  return api("/auth/password-reset/request", { email });
+}
+
+export function resetPassword(token: string, password: string) {
+  return api("/auth/password-reset/complete", { token, password });
 }
 
 export function logout() {

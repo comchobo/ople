@@ -4,7 +4,7 @@ from schemas.interviews import Interview
 
 
 class Generate(Interview):
-    summary: str = Field(min_length=1, max_length=8000)
+    summary: str | None = Field(default=None, min_length=1, max_length=8000)
 
     @model_validator(mode="after")
     def complete(self):

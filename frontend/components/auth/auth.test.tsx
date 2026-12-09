@@ -1,4 +1,4 @@
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import { Auth } from "./auth";
@@ -34,13 +34,11 @@ describe("이메일 인증", () => {
     expect(fetcher).not.toHaveBeenCalled();
   });
 
-  it("가입 메일을 요청하고 인증번호 확인 후 로그인한다", async () => {
+  it("가입 인증이 끝나면 세션 생성 없이 로그인 화면으로 이동한다", async () => {
     const fetcher = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(new Response('{"ok":true}'))
-      .mockResolvedValueOnce(
-        new Response('{"id":"u","email":"hello@example.com","name":"hello"}'),
-      );
+      .mockResolvedValueOnce(new Response('{"ok":true}'));
     const loggedIn = vi.fn(),
       user = userEvent.setup();
     render(<Auth close={vi.fn()} loggedIn={loggedIn} />);
@@ -59,11 +57,11 @@ describe("이메일 인증", () => {
       screen.getByRole("button", { name: /인증번호 재발송/ }),
     ).toBeDisabled();
     await user.click(screen.getByRole("button", { name: "인증하고 가입하기" }));
-    await waitFor(() =>
-      expect(loggedIn).toHaveBeenCalledWith(
-        expect.objectContaining({ id: "u" }),
-      ),
+    expect(await screen.findByRole("status")).toHaveTextContent(
+      "가입을 완료했어요.",
     );
+    expect(screen.getByRole("button", { name: "로그인" })).toBeEnabled();
+    expect(loggedIn).not.toHaveBeenCalled();
     expect(JSON.parse(String(fetcher.mock.calls[1][1]?.body))).toEqual({
       email: "hello@example.com",
       code: "123456",

@@ -33,6 +33,13 @@ def database():
 
 @pytest.fixture
 def source(db, signed_in, plans_data):
+    plans_data["plans"][1]["questions"] = ["무엇을 먼저 해볼까?", "누구에게 물어볼까?"]
+    plans_data["plans"][1]["ink"] = {
+        "strokes": [[{"x": 33, "y": 60, "pressure": 0.3}]],
+        "erased_draft": [
+            {"block": "piece:start:p1:title", "path": [{"x": 120, "y": 6, "pressure": 0.7}]}
+        ],
+    }
     plans_data["plans"][1]["scores"] = {
         "resources": 1,
         "appeal": 4,
@@ -49,6 +56,42 @@ def source(db, signed_in, plans_data):
 
 def duplicate(client, source, body):
     return client.post(f"/api/planners/{source.id}/duplicate", json=body)
+
+
+def test_plan_edits_preserve_other_saved_plans_and_reject_stale_same_plan(client, source):
+    root = f"/api/planners/{source.id}"
+    old = deepcopy(source.plans)
+    assert client.patch(root, json={"name": "다른 기기에서 바꾼 이름"}).is_success
+    for index in (0, 1):
+        response = client.patch(
+            root + "/plans",
+            json={
+                "edits": [
+                    {
+                        "index": index,
+                        "previous": old[index],
+                        "value": {**old[index], "title": f"편집 {index}"},
+                    }
+                ]
+            },
+        )
+        assert response.is_success, response.text
+    response = client.patch(
+        root + "/plans",
+        json={
+            "edits": [
+                {
+                    "index": 0,
+                    "previous": old[0],
+                    "value": {**old[0], "title": "오래된 화면의 수정"},
+                }
+            ]
+        },
+    )
+    assert response.status_code == 409
+    saved = client.get("/api/planners").json()[0]
+    assert saved["name"] == "다른 기기에서 바꾼 이름"
+    assert [plan["title"] for plan in saved["plans"][:2]] == ["편집 0", "편집 1"]
 
 
 def test_copy_has_new_ids_utc_time_and_independent_content(client, db, database, source):
@@ -87,6 +130,8 @@ def test_copy_has_new_ids_utc_time_and_independent_content(client, db, database,
         for piece, new in zip(original["pieces"], copied["pieces"], strict=True):
             assert new["id"] and new["id"] not in original_ids | new_ids
             new_ids.add(new["id"])
+            if original.get("ink"):
+                original["ink"]["erased_draft"][0]["block"] = f"piece:start:{new['id']}:title"
             piece["id"] = new["id"]
     assert expected == copy["plans"]
     with Session(database) as reader:

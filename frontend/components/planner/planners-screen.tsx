@@ -18,7 +18,7 @@ export function PlannersScreen() {
     loading: plannersLoading,
     error: plannersError,
     refresh: refreshPlanners,
-    change,
+    rename: saveName,
     setFavorite,
     remove,
     duplicate,
@@ -106,7 +106,7 @@ export function PlannersScreen() {
           planner={rename}
           close={() => setRename(null)}
           save={(value) => {
-            change(value);
+            void saveName(value.id, value.name);
             setRename(null);
           }}
         />

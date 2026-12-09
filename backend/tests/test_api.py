@@ -52,7 +52,7 @@ def test_audio_is_retained_and_only_metadata_returned(client, db, monkeypatch, t
     response = client.post(
         "/api/interview/recording",
         files={"audio": ("voice.webm", b"audio", "audio/webm")},
-        data={"interview_id": "i", "question_index": "0", "duration": "3"},
+        data={"interview_id": "i", "question_index": "0", "duration": "3", "question": "질문"},
     )
     assert response.status_code == 200
     recording = db.get(Recording, response.json()["recording_id"])
@@ -63,7 +63,7 @@ def test_audio_is_retained_and_only_metadata_returned(client, db, monkeypatch, t
         client.post(
             "/api/interview/recording",
             files={"audio": ("x", b"audio", "text/html")},
-            data={"interview_id": "i", "question_index": "0", "duration": "3"},
+            data={"interview_id": "i", "question_index": "0", "duration": "3", "question": "질문"},
         ).status_code
         == 415
     )

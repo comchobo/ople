@@ -10,6 +10,7 @@ import userEvent from "@testing-library/user-event";
 import { useState } from "react";
 import { expect, it, vi } from "vitest";
 import type { Planner } from "@/api/core";
+import { savePlanner } from "@/api/planners";
 import { HomeScreen } from "@/components/home/home-screen";
 import { InterviewScreen } from "@/components/interview/interview-screen";
 import { SiteHeader } from "@/components/navigation/site-header";
@@ -78,14 +79,18 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
       if (path === "/api/auth/me")
         return json({ id: "u", email: "hello@example.com", name: "사용자" });
       if (path === "/api/generations") return json([]);
-      if (options?.method === "PUT") {
+      if (options?.method === "PUT" || options?.method === "PATCH") {
         const body = JSON.parse(String(options.body));
         writes.push(body);
         if (writes.length === 1)
           await new Promise<void>((resolve) => {
             completeSave = resolve;
           });
-        stored = { ...stored, ...body };
+        if (body.edits) {
+          const plans = [...stored.plans];
+          for (const edit of body.edits) plans[edit.index] = edit.value;
+          stored = { ...stored, plans };
+        } else stored = { ...stored, ...body };
         return json(stored);
       }
       return json([structuredClone(stored)]);
@@ -118,7 +123,8 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   await user.type(screen.getByLabelText("이름"), "새 이름");
   await user.click(screen.getByRole("button", { name: "변경" }));
   await waitFor(() => expect(writes).toHaveLength(2));
-  expect(writes[1].plans[0].title).toBe("중요한 수정");
+  expect(writes[1]).toEqual({ name: "새 이름" });
+  expect(stored.plans[0].title).toBe("중요한 수정");
   expect(
     screen.queryByText(/저장 중|저장됨|저장 실패/),
   ).not.toBeInTheDocument();
@@ -380,13 +386,12 @@ it("자동저장과 복제가 끝날 때까지 창을 잠그고 서버의 사본
   );
   const user = userEvent.setup();
   render(<Application />);
-  await user.click(await screen.findByRole("button", { name: "이름 변경" }));
-  await user.type(screen.getByLabelText("이름"), " 수정");
-  await user.click(screen.getByRole("button", { name: "변경" }));
+  await screen.findByRole("button", { name: "복제" });
+  void savePlanner(sample(), "u");
   await user.click(screen.getByRole("button", { name: "복제" }));
   const dialog = screen.getByRole("dialog", { name: "플래너 복제" });
   const field = within(dialog).getByRole("textbox", { name: "사본 이름" });
-  expect(field).toHaveAccessibleDescription(/나의 계획 수정\(사본\)/);
+  expect(field).toHaveAccessibleDescription(/나의 계획\(사본\)/);
   await user.click(within(dialog).getByRole("button", { name: "확인" }));
   expect(field).toBeDisabled();
   for (const button of within(dialog).getAllByRole("button"))
@@ -424,9 +429,8 @@ it("이미 실패한 자동저장은 복제 POST를 막고 입력값을 보존�
   );
   const user = userEvent.setup();
   render(<Application />);
-  await user.click(await screen.findByRole("button", { name: "이름 변경" }));
-  await user.type(screen.getByLabelText("이름"), " 편집");
-  await user.click(screen.getByRole("button", { name: "변경" }));
+  await screen.findByRole("button", { name: "복제" });
+  await savePlanner(sample(), "u");
   await user.click(screen.getByRole("button", { name: "복제" }));
   await user.type(screen.getByLabelText("사본 이름"), "내 사본");
   await user.click(screen.getByRole("button", { name: "확인" }));
@@ -438,8 +442,7 @@ it("이미 실패한 자동저장은 복제 POST를 막고 입력값을 보존�
   await user.click(screen.getByRole("button", { name: "취소" }));
   // A successful subsequent edit restores the ability to duplicate this planner.
   fetcher.mockImplementationOnce(async () => json(sample()));
-  await user.click(screen.getByRole("button", { name: "이름 변경" }));
-  await user.click(screen.getByRole("button", { name: "변경" }));
+  await savePlanner(sample(), "u");
   await user.click(screen.getByRole("button", { name: "복제" }));
   await user.click(screen.getByRole("button", { name: "확인" }));
   await waitFor(() => expect(post).toHaveBeenCalledTimes(1));

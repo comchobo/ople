@@ -33,7 +33,7 @@ it("녹음 파일과 메타데이터를 multipart로 보내고 전사 결과를 
     .spyOn(globalThis, "fetch")
     .mockResolvedValue(new Response('{"recording_id":"r","text":"전사 결과"}'));
   const audio = new Blob(["voice"], { type: "audio/webm" });
-  expect(await uploadRecording("i", 2, audio, 3.5)).toEqual({
+  expect(await uploadRecording("i", 2, audio, 3.5, "질문")).toEqual({
     recording_id: "r",
     text: "전사 결과",
   });
@@ -60,12 +60,12 @@ it("생성 작업을 등록한 ID로 실행하고 목록을 읽는다", async ()
       new Response(JSON.stringify({ ...job, status: "running" })),
     )
     .mockResolvedValueOnce(new Response(JSON.stringify([job])));
-  expect(await createGeneration("j", "i", [], "요약")).toEqual(job);
+  expect(await createGeneration("j", "i", [])).toEqual(job);
   expect(fetcher).toHaveBeenLastCalledWith(
     "/api/generations/j",
     expect.objectContaining({
       method: "POST",
-      body: JSON.stringify({ interview_id: "i", answers: [], summary: "요약" }),
+      body: JSON.stringify({ interview_id: "i", answers: [] }),
     }),
   );
   expect(await runGeneration("j")).toMatchObject({

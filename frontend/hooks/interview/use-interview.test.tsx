@@ -3,89 +3,55 @@ import { expect, it, vi } from "vitest";
 import { isInterviewActive } from "@/hooks/use-app-navigation";
 import { useInterview } from "./use-interview";
 
-it("10개 녹음 답변을 요약하고 같은 작업 ID로 생성 재시도한다", async () => {
-  let runs = 0;
+it("10개의 답변을 비공개 생성 작업으로 등록하고 실패 시 같은 작업 ID로 재시도한다", async () => {
+  let creates = 0;
   const fetcher = vi
     .spyOn(globalThis, "fetch")
-    .mockImplementation(async (path) => {
-      if (String(path).endsWith("/run")) {
-        if (++runs === 1)
-          return new Response('{"detail":"생성 실패"}', { status: 502 });
+    .mockImplementation(async (path, options) => {
+      if (options?.body instanceof FormData && options.body.get("job_id")) {
+        if (++creates === 1)
+          return new Response('{"detail":"저장 실패"}', { status: 502 });
         return new Response(
-          JSON.stringify({
-            id: "j",
-            status: "completed",
-            planner_id: "p",
-            error: null,
-          }),
+          '{"job":{"id":"j","status":"pending","planner_id":null,"error":null}}',
         );
       }
-      const value =
+      return new Response(
         path === "/api/interview/question"
-          ? { question: "원하는 삶은?" }
-          : path === "/api/interview/summary"
-            ? { summary: "답변 요약" }
-            : path === "/api/interview/recording"
-              ? { text: "답변", recording_id: "r" }
-              : {};
-      return new Response(JSON.stringify(value));
+          ? '{"question":"원하는 삶은?"}'
+          : '{"text":"답변","recording_id":"r"}',
+      );
     });
   const generated = vi.fn();
   const { result, unmount } = renderHook(() => useInterview(generated));
-  expect(isInterviewActive()).toBe(true);
-  await act(async () => {
-    await result.current.start();
-  });
-  for (let index = 0; index < 10; index++) {
-    await act(async () => {
-      await result.current.submit(
-        new Blob(["audio"], { type: "audio/webm" }),
-        3,
-      );
-    });
+  await act(async () => result.current.start());
+  for (let index = 0; index < 9; index++) {
+    await act(async () =>
+      result.current.submit(new Blob(["audio"], { type: "audio/webm" }), 3),
+    );
   }
-  expect(result.current.phase).toBe("summary");
-  expect(result.current.summary).toBe("답변 요약");
-  const summaryCall = fetcher.mock.calls.find(
-    ([path]) => path === "/api/interview/summary",
-  );
-  const summaryBody = JSON.parse(String(summaryCall?.[1]?.body));
-  expect(summaryBody.answers).toHaveLength(10);
-  expect(summaryBody.answers[9]).toEqual({
-    question: "원하는 삶은?",
-    answer: "답변",
-    recording_id: "r",
-  });
+  const submit = () =>
+    result.current.submit(new Blob(["audio"], { type: "audio/webm" }), 3);
   await act(async () => {
-    await result.current.generate();
+    await expect(submit()).rejects.toThrow("저장 실패");
   });
-  expect(result.current.error).toBe("생성 실패");
-  expect(isInterviewActive()).toBe(false);
-  await act(async () => {
-    await result.current.retry();
-  });
+  expect(isInterviewActive()).toBe(true);
+  expect(generated).not.toHaveBeenCalled();
+  await act(async () => submit());
   expect(generated).toHaveBeenCalledWith(
-    expect.objectContaining({ status: "completed", planner_id: "p" }),
+    expect.objectContaining({ status: "pending" }),
   );
-  const creates = fetcher.mock.calls.filter(([path]) =>
-    /^\/api\/generations\/[^/]+$/.test(String(path)),
-  );
-  expect(creates).toHaveLength(2);
-  expect(creates[0][1]?.body).toBe(creates[1][1]?.body);
-  expect(JSON.parse(String(creates[0][1]?.body))).toEqual(
-    expect.objectContaining({
-      interview_id: summaryBody.interview_id,
-      answers: summaryBody.answers,
-      summary: "답변 요약",
-    }),
-  );
+  expect(isInterviewActive()).toBe(false);
   const uploads = fetcher.mock.calls.filter(
     ([path]) => path === "/api/interview/recording",
   );
-  expect(uploads).toHaveLength(10);
   const lastUpload = uploads[9][1]?.body;
-  if (!(lastUpload instanceof FormData)) throw new Error("녹음 폼 누락");
+  const retryUpload = uploads[10][1]?.body;
+  if (!(lastUpload instanceof FormData) || !(retryUpload instanceof FormData))
+    throw new Error("녹음 폼 누락");
+  expect(lastUpload.get("job_id")).toBeTruthy();
+  expect(retryUpload.get("job_id")).toBe(lastUpload.get("job_id"));
+  expect(lastUpload.getAll("previous_recording_ids")).toHaveLength(9);
   expect(lastUpload.get("question_index")).toBe("9");
+  expect(lastUpload.get("question")).toBe("원하는 삶은?");
   unmount();
-  expect(isInterviewActive()).toBe(false);
 });

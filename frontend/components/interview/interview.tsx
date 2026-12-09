@@ -1,9 +1,11 @@
 "use client";
 
+import { useState } from "react";
 import type { Job } from "@/api/core";
 import { useInterview } from "@/hooks/interview/use-interview";
 import { InterviewSteps } from "./interview-steps";
 import { Recorder } from "./recorder";
+import { SpokenQuestion } from "./spoken-question";
 
 export function Interview({
   exit,
@@ -12,23 +14,21 @@ export function Interview({
   exit: () => void;
   generated: (job: Job) => void;
 }) {
+  const [recording, setRecording] = useState(false);
   const {
     answers,
     question,
-    summary,
     phase,
     busy,
     error,
+    submitted,
     submit,
     start,
     retry,
-    generate,
   } = useInterview(generated);
   return (
     <>
-      <InterviewSteps
-        current={phase === "summary" ? 1 : phase === "generating" ? 2 : 0}
-      />
+      <InterviewSteps current={phase === "generating" ? 1 : 0} />
       {phase === "prepare" ? (
         <section className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8">
           <h1 className="page-title mb-4">지금의 나부터 이야기해 볼까요?</h1>
@@ -79,10 +79,17 @@ export function Interview({
           </div>
           {question ? (
             <div className="grid gap-4 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-              <section className="sheet flex items-center p-6 sm:p-8">
-                <h1 className="page-title">{question}</h1>
-              </section>
-              <Recorder key={answers.length} submit={submit} busy={busy} />
+              <SpokenQuestion
+                key={`question-${answers.length}`}
+                question={question}
+                recording={recording}
+              />
+              <Recorder
+                key={answers.length}
+                submit={submit}
+                busy={busy}
+                onRecordingChange={setRecording}
+              />
             </div>
           ) : (
             <p className="mt-6" role="status">
@@ -92,25 +99,6 @@ export function Interview({
             </p>
           )}
         </>
-      ) : phase === "summary" ? (
-        <section className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8">
-          <h1 className="page-title">열 가지 질문에 모두 답했어요</h1>
-          <p className="mt-4 text-muted-ink">
-            지금을 출발점으로 세 가지 오디세이 플랜을 그려볼 차례예요.
-          </p>
-          <section className="mt-6 border-t border-rule pt-4">
-            <h2 className="section-title">플랜의 출발점</h2>
-            <p className="mt-2 whitespace-pre-wrap wrap-anywhere">{summary}</p>
-          </section>
-          <button
-            className="control control-primary mt-6"
-            type="button"
-            disabled={busy}
-            onClick={() => void generate()}
-          >
-            플래너 만들기
-          </button>
-        </section>
       ) : (
         <section
           className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8"
@@ -118,7 +106,9 @@ export function Interview({
         >
           <h1 className="page-title mb-4">세 플랜을 만들고 있어요</h1>
           <p>
-            화면을 떠나도 생성 결과는 내 플래너 목록에서 확인할 수 있습니다.
+            {submitted
+              ? "화면을 떠나도 생성 결과는 내 플래너 목록에서 확인할 수 있습니다."
+              : "생성 요청을 저장하고 있어요."}
           </p>
         </section>
       )}

@@ -11,12 +11,23 @@ export type Piece = {
   duration: number;
 };
 export type ScoreKey = "resources" | "appeal" | "confidence" | "coherence";
+export type InkPoint = { x: number; y: number; pressure: number };
+export type InkStroke = InkPoint[];
+export type DraftErase = { block: string; path: InkStroke };
+export type StrokeAnchor = { block: string; top: number };
+export type PlanInk = {
+  strokes: InkStroke[];
+  erased_draft: DraftErase[];
+  anchors?: (StrokeAnchor | null)[];
+};
 export type Plan = {
   kind: string;
   title: string;
   description: string;
   scores: Partial<Record<ScoreKey, number>>;
   pieces: Piece[];
+  questions?: string[];
+  ink?: PlanInk | null;
 };
 export type Planner = {
   id: string;

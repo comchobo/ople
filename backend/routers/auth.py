@@ -8,9 +8,9 @@ from config import origin
 from models.users import User
 from routers.cookies import login_cookie, secure_cookie
 from routers.dependencies import DB, CurrentUser
-from schemas.auth import Credentials, Verify
+from schemas.auth import Credentials, ResetPassword, ResetRequest, Verify
 from services.auth import accounts as auth
-from services.auth import google, sessions
+from services.auth import google, reset, sessions
 
 router = APIRouter(prefix="/auth")
 
@@ -30,10 +30,9 @@ def signup(body: Credentials, db: DB):
 
 
 @router.post("/verify")
-def verify(body: Verify, db: DB, response: Response):
-    user = auth.verify_signup(db, str(body.email), body.code)
-    login_cookie(response, sessions.create_session(db, user))
-    return public_user(user)
+def verify(body: Verify, db: DB):
+    auth.verify_signup(db, str(body.email), body.code)
+    return {"ok": True}
 
 
 @router.post("/login")
@@ -46,6 +45,18 @@ def login(body: Credentials, db: DB, response: Response):
 @router.get("/me")
 def me(user: CurrentUser):
     return public_user(user)
+
+
+@router.post("/password-reset/request")
+def request_password_reset(body: ResetRequest, db: DB):
+    reset.request_reset(db, str(body.email))
+    return {"ok": True}
+
+
+@router.post("/password-reset/complete")
+def complete_password_reset(body: ResetPassword, db: DB):
+    reset.complete_reset(db, body.token, body.password)
+    return {"ok": True}
 
 
 @router.post("/logout")

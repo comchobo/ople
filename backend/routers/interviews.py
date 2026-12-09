@@ -1,10 +1,13 @@
 from typing import Annotated
+from uuid import UUID
 
-from fastapi import APIRouter, File, Form, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
 
 from routers.dependencies import DB, CurrentUser
+from routers.generations import job_info
 from schemas.interviews import Interview
 from services.interview import questions, summaries
+from services.planner import generations
 from services.recording import uploads
 
 router = APIRouter(prefix="/interview")
@@ -24,9 +27,35 @@ def summary(body: Interview, user: CurrentUser, db: DB):
 def recording(
     user: CurrentUser,
     db: DB,
+    tasks: BackgroundTasks,
     audio: Annotated[UploadFile, File()],
     interview_id: Annotated[str, Form(min_length=1, max_length=100)],
     question_index: Annotated[int, Form(ge=0, le=9)],
     duration: Annotated[float, Form(gt=0, le=180)],
+    question: Annotated[str, Form(min_length=1, max_length=1000)],
+    job_id: Annotated[UUID | None, Form()] = None,
+    previous_recording_ids: Annotated[list[str] | None, Form(max_length=9)] = None,
 ):
-    return uploads.record(db, user.id, audio.file, audio.content_type, interview_id, question_index)
+    answers = None
+    if job_id is not None:
+        if question_index != 9 or not previous_recording_ids or len(previous_recording_ids) != 9:
+            raise HTTPException(400, "아홉 개의 이전 답변이 필요합니다.")
+        existing = generations.recorded_completion(db, user.id, str(job_id), interview_id)
+        if existing:
+            job, recording_id, transcript = existing
+            if job.status == "pending":
+                tasks.add_task(generations.run_generation, job.id, user.id)
+            return {"recording_id": recording_id, "text": transcript, "job": job_info(job)}
+        answers = generations.accepted_answers(db, user.id, interview_id, previous_recording_ids)
+    item = uploads.record(
+        db, user.id, audio.file, audio.content_type, interview_id, question_index, question
+    )
+    result = {"recording_id": item.id, "text": item.transcript}
+    if answers is not None and job_id is not None:
+        job = generations.finish_interview(db, user, str(job_id), item, answers)
+        if job.status == "pending":
+            tasks.add_task(generations.run_generation, job.id, user.id)
+        return {**result, "job": job_info(job)}
+    else:
+        db.commit()
+    return result

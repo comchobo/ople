@@ -59,8 +59,10 @@ def test_migrated_postgres_supports_all_split_models_and_foreign_keys(plans_data
             "oauthattempt",
             "loginsession",
             "recording",
+            "interviewquestion",
             "planner",
             "generation",
+            "passwordreset",
         }
         with Session(migrated) as db:
             user = User(email="hello@example.com", name="이름", google_sub="google")
