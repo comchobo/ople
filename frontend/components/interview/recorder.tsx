@@ -33,13 +33,17 @@ export function Recorder({
   const canSubmit = !busy && state === "paused" && seconds >= 1 && !oversized;
   const resetButton = useRef<HTMLButtonElement>(null);
   return (
-    <aside className="overflow-auto border-l border-[#d4d4d4] py-7 pl-7 text-center">
-      <div className="flex items-center justify-center gap-2 text-[13px]">
+    <aside className="sheet p-4 text-center sm:p-6">
+      <div
+        className="flex items-center justify-center gap-2 text-sm"
+        role="status"
+      >
         <span
-          className={`size-[7px] rounded-full border border-[#555] ${state === "recording" ? "bg-[#333]" : ""}`}
+          aria-hidden="true"
+          className={`size-2 rounded-full border border-primary ${state === "recording" ? "bg-primary" : ""}`}
         />
         {busy
-          ? "답변 처리 중"
+          ? "답변을 확인하고 있어요"
           : state === "recording"
             ? "녹음 중"
             : state === "paused"
@@ -47,19 +51,24 @@ export function Recorder({
               : "녹음 준비"}
       </div>
       <p
-        className={`mt-6 text-[44px] tracking-[1px] tabular-nums ${warning ? "text-red-800" : ""} ${warning && state === "recording" ? "motion-safe:animate-pulse" : ""}`}
+        className={`mt-3 text-[2.75rem] tabular-nums ${warning ? "text-danger" : ""}`}
         role="timer"
         aria-label="녹음 시간"
       >
         {String(Math.floor(seconds / 60)).padStart(2, "0")}:
         {String(seconds % 60).padStart(2, "0")}
       </p>
-      {warning && <p className="text-sm text-red-800">{remaining}초 남음</p>}
+      {warning && (
+        <p className="text-sm text-danger tabular-nums">{remaining}초 남음</p>
+      )}
+      <p role="status" className="sr-only">
+        {remaining === 30 ? "녹음 시간이 30초 남았어요." : ""}
+      </p>
       {atLimit && <p className="text-sm">3분 제한으로 녹음이 멈췄어요.</p>}
-      <div className="mt-6 flex min-h-[88px] items-center justify-center gap-5">
+      <div className="mt-4 flex min-h-[88px] flex-wrap items-center justify-center gap-3">
         <button
           type="button"
-          className="inline-grid size-12 shrink-0 cursor-pointer place-items-center rounded-full border border-[#d4d4d4] bg-white p-0 leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] [&_svg]:size-[22px]"
+          className="control size-12 shrink-0 p-0 [&_svg]:size-5"
           ref={resetButton}
           aria-label="다시 녹음"
           disabled={busy || (state === "idle" && !atLimit)}
@@ -69,7 +78,7 @@ export function Recorder({
         </button>
         <button
           type="button"
-          className="inline-grid size-[72px] shrink-0 cursor-pointer place-items-center rounded-full border border-[#222] bg-[#222] p-0 leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] [&_svg]:size-7"
+          className="control control-primary size-16 shrink-0 p-0 [&_svg]:size-7"
           aria-label={
             state === "idle"
               ? "녹음 시작"
@@ -94,7 +103,7 @@ export function Recorder({
         </button>
         <button
           type="button"
-          className="inline-grid size-12 shrink-0 cursor-pointer place-items-center rounded-full border border-[#d4d4d4] bg-white p-0 leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] [&_svg]:size-[22px]"
+          className="control size-12 shrink-0 p-0 [&_svg]:size-5"
           aria-label="답변 제출"
           disabled={!canSubmit}
           onClick={send}
@@ -102,16 +111,13 @@ export function Recorder({
           <Send />
         </button>
       </div>
-      <p className="mt-6 text-[12px] text-[#666]">
+      <p className="mt-3 text-sm text-muted-ink">
         문항당 최대 3분 · 20MB
         <br />
         잠시 멈춘 뒤 답변을 제출해주세요.
       </p>
       {error && (
-        <p
-          className="mt-6 border border-[#555] bg-[#f0f0f0] p-3.5"
-          role="alert"
-        >
+        <p className="notice-error mt-4" role="alert">
           {error}
         </p>
       )}
@@ -157,10 +163,10 @@ function LimitDialog({
           {error}
         </p>
       )}
-      <div className="flex justify-end gap-2">
+      <div className="flex flex-wrap justify-end gap-2">
         <button
           type="button"
-          className="rounded border border-[#999] px-4 py-2"
+          className="control"
           onClick={reset}
           disabled={busy}
         >
@@ -169,7 +175,7 @@ function LimitDialog({
         {canSubmit && (
           <button
             type="button"
-            className="rounded bg-[#222] px-4 py-2 text-white"
+            className="control control-primary"
             onClick={() => {
               setOpen(false);
               send();

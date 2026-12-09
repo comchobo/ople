@@ -37,7 +37,7 @@ export function PieceEditor({
           활동 제목
         </label>
         <input
-          className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+          className="field"
           id="piece-title"
           required
           maxLength={100}
@@ -51,7 +51,7 @@ export function PieceEditor({
           설명 (선택)
         </label>
         <textarea
-          className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+          className="field"
           id="piece-description"
           rows={3}
           maxLength={2000}
@@ -62,7 +62,7 @@ export function PieceEditor({
           카테고리
         </label>
         <select
-          className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+          className="field"
           id="category"
           value={value.category}
           onChange={(e) =>
@@ -81,7 +81,7 @@ export function PieceEditor({
               시작 월
             </label>
             <input
-              className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+              className="field"
               id="start"
               type="number"
               min={1}
@@ -106,7 +106,7 @@ export function PieceEditor({
               기간 (개월)
             </label>
             <input
-              className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+              className="field"
               id="duration"
               type="number"
               min={1}
@@ -119,10 +119,10 @@ export function PieceEditor({
             />
           </div>
         </div>
-        <div className="mt-6 flex justify-between gap-2 border-t border-[#d4d4d4] pt-4">
+        <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-rule pt-4">
           {remove && (
             <button
-              className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+              className="control text-danger"
               type="button"
               onClick={() => {
                 if (window.confirm("이 활동을 삭제할까요?")) remove();
@@ -132,16 +132,12 @@ export function PieceEditor({
             </button>
           )}
           {duplicate && (
-            <button
-              className="min-h-11 cursor-pointer rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] leading-[1.4] hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
-              type="button"
-              onClick={duplicate}
-            >
+            <button className="control" type="button" onClick={duplicate}>
               복제
             </button>
           )}
           <button
-            className="min-h-11 cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45] ml-auto"
+            className="control control-primary ml-auto"
             type="submit"
             disabled={!value.title.trim()}
           >

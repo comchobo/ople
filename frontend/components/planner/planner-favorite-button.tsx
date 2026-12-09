@@ -1,5 +1,6 @@
 "use client";
 
+import { Star } from "lucide-react";
 import { useEffect, useState } from "react";
 import type { Planner } from "@/api/core";
 
@@ -55,14 +56,18 @@ export function PlannerFavoriteButton({
         aria-pressed={favorite}
         disabled={pending || target !== null}
         onClick={() => persist(!favorite, false)}
-        className="min-h-11 min-w-11 cursor-pointer rounded-[3px] text-2xl hover:bg-[#f3f3f3] focus-visible:outline-2 disabled:cursor-wait disabled:opacity-50"
+        className="control size-11 p-0 text-primary aria-pressed:bg-apricot"
       >
-        <span aria-hidden="true">{favorite ? "★" : "☆"}</span>
+        <Star
+          aria-hidden="true"
+          size={20}
+          fill={favorite ? "currentColor" : "none"}
+        />
       </button>
       {rejection > 0 && (
         <span
           role="alert"
-          className="fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 rounded bg-neutral-900 px-4 py-3 text-sm text-white shadow-lg"
+          className="notice-error fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 text-sm"
         >
           즐겨찾기를 저장하지 못했어요.
         </span>

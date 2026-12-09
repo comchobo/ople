@@ -9,9 +9,11 @@ import { Modal } from "@/components/modal";
 export function Auth({
   close,
   loggedIn,
+  googleLogin,
 }: {
   close: () => void;
   loggedIn: (user: User) => void;
+  googleLogin?: () => void;
 }) {
   const [mode, setMode] = useState<"login" | "signup" | "verify">("login");
   const [email, setEmail] = useState("");
@@ -68,8 +70,18 @@ export function Auth({
       close={close}
     >
       <a
-        className="flex min-h-11 w-full cursor-pointer items-center justify-center gap-2.5 rounded-[3px] border border-[#d4d4d4] bg-white px-3.5 py-[9px] text-center leading-[1.4] no-underline hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px]"
+        className="control w-full"
         href={googleLoginUrl}
+        onClick={(event) => {
+          if (
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.shiftKey &&
+            !event.altKey
+          ) {
+            googleLogin?.();
+          }
+        }}
       >
         <svg
           aria-hidden="true"
@@ -96,13 +108,15 @@ export function Auth({
         </svg>
         Google로 계속하기
       </a>
-      <p className="mt-6 text-[#666]">또는 이메일로 계속하기</p>
+      <p className="mt-6 border-t border-rule pt-4 text-sm text-muted-ink">
+        또는 이메일로 계속하기
+      </p>
       <form onSubmit={submit}>
         <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="email">
           이메일
         </label>
         <input
-          className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+          className="field"
           id="email"
           type="email"
           autoComplete="email"
@@ -118,7 +132,7 @@ export function Auth({
             </label>
             <div className="relative">
               <input
-                className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] pr-12 caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+                className="field pr-12"
                 id="password"
                 type={passwordVisible ? "text" : "password"}
                 minLength={8}
@@ -134,7 +148,7 @@ export function Auth({
                 aria-label={
                   passwordVisible ? "비밀번호 숨기기" : "비밀번호 보기"
                 }
-                className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-[3px] text-[#222] focus-visible:outline-2 focus-visible:-outline-offset-4"
+                className="absolute inset-y-0 right-0 flex w-11 cursor-pointer items-center justify-center rounded-lg text-ink focus-visible:-outline-offset-4"
                 type="button"
                 onClick={() => setPasswordVisible((visible) => !visible)}
               >
@@ -151,7 +165,7 @@ export function Auth({
               인증번호
             </label>
             <input
-              className="block min-h-11 w-full rounded-[3px] border border-[#aaa] bg-white p-[11px] caret-[#222] focus:[outline:2px_solid_#555] focus:[outline-offset:1px]"
+              className="field"
               id="code"
               inputMode="numeric"
               autoComplete="one-time-code"
@@ -161,7 +175,7 @@ export function Auth({
               onChange={(e) => setCode(e.target.value)}
             />
             <button
-              className="min-h-11 cursor-pointer rounded-[3px] border border-transparent bg-transparent p-2 leading-[1.4] underline underline-offset-4 hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+              className="control control-quiet"
               type="button"
               disabled={busy || cooldown > 0}
               onClick={sendCode}
@@ -171,15 +185,12 @@ export function Auth({
           </>
         )}
         {error && (
-          <p
-            role="alert"
-            className="mt-6 border border-[#555] bg-[#f0f0f0] p-3.5"
-          >
+          <p role="alert" className="notice-error mt-4">
             {error}
           </p>
         )}
         <button
-          className="mt-6 w-full min-h-11 cursor-pointer rounded-[3px] border border-[#222] bg-[#222] px-3.5 py-[9px] leading-[1.4] text-white hover:border-[#999] hover:bg-[#444] hover:text-white focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+          className="control control-primary mt-6 w-full"
           disabled={busy}
           type="submit"
         >
@@ -193,7 +204,7 @@ export function Auth({
         </button>
       </form>
       <button
-        className="mt-6 min-h-11 cursor-pointer rounded-[3px] border border-transparent bg-transparent p-2 leading-[1.4] underline underline-offset-4 hover:border-[#999] hover:bg-[#f3f3f3] focus-visible:[outline:2px_solid_#222] focus-visible:[outline-offset:3px] disabled:cursor-default disabled:opacity-[0.45]"
+        className="control control-quiet mt-4 underline underline-offset-4"
         type="button"
         onClick={() => {
           setPasswordVisible(false);

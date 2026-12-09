@@ -43,7 +43,7 @@ describe("플래너 편집", () => {
     expect(values[0].querySelector("span")).toHaveStyle({
       width: "0%",
     });
-    expect(values[1]).toHaveTextContent("호감 8");
+    expect(values[1]).toHaveTextContent("선호도 8 / 10");
     expect(values[1].querySelector("span")).toHaveStyle({
       width: "80%",
     });
@@ -90,7 +90,11 @@ describe("플래너 편집", () => {
         create={vi.fn()}
       />,
     );
-    await user.click(screen.getByRole("tab", { name: /B ·/ }));
+    screen.getByRole("tab", { name: "첫 번째 플랜" }).focus();
+    await user.keyboard("{ArrowRight}");
+    expect(
+      screen.getByRole("tab", { name: "두 번째 플랜", selected: true }),
+    ).toHaveFocus();
     expect(screen.getByRole("heading", { name: "플랜 1" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "+ 활동 추가" }));
     await user.type(screen.getByLabelText("활동 제목"), "새로운 도전");
@@ -145,7 +149,7 @@ describe("플래너 편집", () => {
     render(
       <RatingEditor plan={planner.plans[0]} save={save} close={vi.fn()} />,
     );
-    fireEvent.change(screen.getByRole("slider", { name: "자원 · 5" }), {
+    fireEvent.change(screen.getByRole("slider", { name: "나의 자원 · 50" }), {
       target: { value: "8" },
     });
     await user.click(screen.getByRole("button", { name: "저장" }));

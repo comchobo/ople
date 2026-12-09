@@ -72,7 +72,7 @@ export function PlannerDuplicateDialog({
         </label>
         <input
           id="copy-name"
-          className="block min-h-11 w-full rounded-[3px] border border-[#aaa] p-[11px] focus:outline-2 disabled:bg-neutral-100"
+          className="field disabled:bg-paper"
           value={name}
           disabled={busy}
           aria-invalid={tooLong}
@@ -86,7 +86,7 @@ export function PlannerDuplicateDialog({
         />
         <p
           id="copy-default"
-          className="mt-2 text-sm break-all text-neutral-600"
+          className="mt-2 text-sm wrap-anywhere text-muted-ink"
         >
           비워 두면 ‘{defaultName}’으로 저장해요.
         </p>
@@ -100,19 +100,19 @@ export function PlannerDuplicateDialog({
             {error}
           </p>
         )}
-        <div className="mt-6 flex justify-end gap-2 border-t border-[#d4d4d4] pt-4">
+        <div className="mt-6 flex flex-wrap justify-end gap-2 border-t border-rule pt-4">
           <button
             type="button"
             disabled={busy}
             onClick={close}
-            className="min-h-11 rounded-[3px] border border-[#d4d4d4] px-4 hover:bg-neutral-100 disabled:opacity-50"
+            className="control"
           >
             취소
           </button>
           <button
             type="submit"
             disabled={busy || tooLong}
-            className="min-h-11 rounded-[3px] bg-[#222] px-4 text-white hover:bg-[#444] disabled:opacity-50"
+            className="control control-primary"
           >
             {busy ? "처리 중…" : "확인"}
           </button>

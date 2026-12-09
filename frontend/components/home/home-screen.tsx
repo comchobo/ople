@@ -10,8 +10,11 @@ export function HomeScreen() {
   const move = useAppNavigation();
   const [pending, setPending] = useState(false);
   const proceed = useCallback(() => {
-    if (user) void move("/planners");
-    else window.dispatchEvent(new Event("ople:login"));
+    if (user) void move("/planners/new");
+    else
+      window.dispatchEvent(
+        new CustomEvent("ople:login", { detail: { interview: true } }),
+      );
   }, [user, move]);
   useEffect(() => {
     if (!pending || loading) return;
@@ -19,7 +22,7 @@ export function HomeScreen() {
     proceed();
   }, [pending, loading, proceed]);
   return (
-    <main className="min-h-0 flex-1 overflow-hidden p-0 [scrollbar-color:#aaa_#f3f3f3] [scrollbar-width:thin]">
+    <main>
       <Intro
         start={() => {
           if (loading) setPending(true);
