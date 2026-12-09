@@ -59,11 +59,25 @@ def test_generation_creation_run_retry_and_user_isolation(
     assert generator.call_count == 2
     assert len(db.exec(select(Planner)).all()) == 1
 
+    path = f"/api/planners/{completed['planner_id']}"
+    plans = client.get("/api/planners").json()[0]["plans"]
+    assert [p["kind"] for p in plans] == ["continuation", "alternative", "wildcard"]
+    assert all(p["template_version"] == 1 and p["scores"] == {} for p in plans)
+    edit = {"index": 0, "previous": plans[0], "value": {**plans[0], "questions": [], "title": ""}}
+    assert client.patch(path + "/plans", json={"edits": [edit]}).is_success
+    reflection = {"scene": "동네에서 수업 열기", "experiment": "친구와 한 번 연습하기"}
+    assert client.patch(path + "/reflection", json={"previous": {}, "value": reflection}).is_success
+    assert client.patch(path + "/reflection", json={"previous": {}, "value": {}}).status_code == 409
+    assert client.get(path + "/reflection").json() == reflection
+    copy = client.post(path + "/duplicate", json={}).json()
+    assert copy["reflection"] == reflection and copy["plans"][0]["title"] == ""
+
     other = User(email="other@example.com", name="다른 사용자")
     db.add(other)
     db.commit()
     client.cookies.set("ople_session", sessions.create_session(db, other))
     assert client.get("/api/generations").json() == []
+    assert client.patch(path + "/reflection", json={"previous": {}, "value": {}}).status_code == 404
     assert client.post(url, json=completed_interview).status_code == 404
     assert client.post(url + "/run").status_code == 404
     assert generator.call_count == 2

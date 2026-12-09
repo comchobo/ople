@@ -12,7 +12,7 @@ from models.recordings import Recording
 from models.users import User
 from schemas.generations import Generate
 from schemas.interviews import Answer
-from schemas.planners import KINDS, DraftPlans
+from schemas.planners import TEMPLATE_IDS, DraftPlans
 from services.external.llm import llm_json
 from services.interview.validation import validate_recordings
 from services.ownership import owned
@@ -109,15 +109,14 @@ def generate_plans(payload: dict) -> DraftPlans:
     return llm_json(
         DraftPlans,
         (
-            f"서로 다른 5년 계획 3개를 생성하세요. kind는 순서대로 {KINDS}입니다. "
+            "하나의 인터뷰로 다음 세 워크시트의 내용만 순서대로 작성하세요. "
             "첫 번째 플랜은 현재 또는 이미 생각해 둔 길, "
             "두 번째 플랜은 그 길을 선택할 수 없을 때의 삶, "
             "세 번째 플랜은 돈과 다른 사람의 시선에 얽매이지 않는 삶입니다. "
             "title은 한국어 띄어쓰기 기준 여섯 어절, questions는 서로 다른 탐색 질문 2~3개입니다. "
             "현재(0개월)와 5년 뒤(60개월에 끝나는 활동)를 포함해 일과 개인 생활의 사건을 담으세요. "
-            "활동 id는 플랜 안에서 고유한 문자열, "
             "start는 0~59, duration은 1~60이며 합은 60 이하의 정수입니다. "
-            "category는 work/creative/relation/rest입니다. scores는 빈 객체이고 ink는 생략하세요. "
+            "category는 work/creative/relation/rest입니다. "
             "사용자의 가치와 실제 제약을 반영하고 응답에 없는 사실을 확정하지 마세요."
         ),
         payload,
@@ -140,9 +139,10 @@ def run_generation(job_id: str, user_id: str):
     try:
         result = generate_plans(payload)
         plans = result.model_dump(exclude_none=True)["plans"]
-        for plan in plans:
-            plan["scores"] = {}
-            plan.pop("ink", None)
+        for kind, plan in zip(TEMPLATE_IDS, plans, strict=True):
+            plan.update(kind=kind, template_version=1, scores={})
+            for piece in plan["pieces"]:
+                piece["id"] = uid()
         with Session(engine, expire_on_commit=False) as db:
             job = db.exec(select(Generation).where(Generation.id == job_id).with_for_update()).one()
             if job.attempt != attempt or job.status != "running":

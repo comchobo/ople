@@ -37,11 +37,11 @@ def test_activity_count_has_no_unapproved_limit(plans_data):
 
 def test_generated_drafts_require_six_words_distinct_questions_and_timeline(plans_data):
     for plan in plans_data["plans"]:
+        del plan["kind"], plan["scores"], plan["pieces"][0]["id"]
         plan["title"] = "작은 실험으로 나에게 맞는 일을 찾는다"
         plan["questions"] = ["누구와 시작할까?", "무엇을 먼저 배울까?"]
         plan["pieces"].append(
             {
-                "id": "life",
                 "title": "친구와 작업실 열기",
                 "category": "creative",
                 "start": 51,
@@ -49,6 +49,8 @@ def test_generated_drafts_require_six_words_distinct_questions_and_timeline(plan
             }
         )
     DraftPlans.model_validate(plans_data)
+    with pytest.raises(ValidationError):
+        DraftPlans.model_validate({"plans": [{**p, "scores": {}} for p in plans_data["plans"]]})
     plan = plans_data["plans"][0]
     for key, invalid in (
         ("title", "짧은 제목"),

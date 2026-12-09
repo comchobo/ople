@@ -8,8 +8,7 @@ Title = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, ma
 Text = Annotated[str, StringConstraints(max_length=2000)]
 
 
-class Piece(StrictModel):
-    id: str = Field(min_length=1, max_length=100)
+class Milestone(StrictModel):
     title: Title
     description: Text = ""
     category: Literal["work", "creative", "relation", "rest"]
@@ -23,6 +22,10 @@ class Piece(StrictModel):
         return self
 
 
+class Piece(Milestone):
+    id: str = Field(min_length=1, max_length=100)
+
+
 class Scores(StrictModel):
     resources: int | None = Field(default=None, ge=0, le=10, strict=True)
     appeal: int | None = Field(default=None, ge=0, le=10, strict=True)
@@ -31,6 +34,8 @@ class Scores(StrictModel):
 
 
 KINDS = ["현재 방향을 발전시키는 계획", "다른 방향을 탐색하는 계획", "원하는 삶에서 출발하는 계획"]
+TEMPLATE_IDS = ["continuation", "alternative", "wildcard"]
+Question = Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]
 
 
 class InkPoint(StrictModel):
@@ -67,15 +72,13 @@ class PlanInk(StrictModel):
 
 
 class Plan(StrictModel):
+    template_version: Literal[1] | None = None
     kind: Title
-    title: Title
+    title: Annotated[str, StringConstraints(strip_whitespace=True, max_length=100)]
     description: Text
     scores: Scores = Field(default_factory=Scores)
     pieces: list[Piece]
-    questions: (
-        list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]]
-        | None
-    ) = Field(default=None, max_length=3)
+    questions: list[Question] | None = Field(default=None, max_length=3)
     ink: PlanInk | None = None
 
     @model_validator(mode="after")
@@ -86,17 +89,26 @@ class Plan(StrictModel):
         return self
 
 
-class PlanSet[P: Plan](StrictModel):
-    plans: list[P] = Field(min_length=3, max_length=3)
+class Plans(StrictModel):
+    plans: list[Plan] = Field(min_length=3, max_length=3)
 
     @model_validator(mode="after")
     def kinds(self):
-        if [p.kind for p in self.plans] != KINDS:
+        kinds = TEMPLATE_IDS if self.plans[0].template_version else KINDS
+        if (
+            len({p.template_version for p in self.plans}) != 1
+            or [p.kind for p in self.plans] != kinds
+        ):
             raise ValueError("A/B/C 플랜 유형과 순서를 유지해야 합니다.")
         return self
 
 
-class DraftPlan(Plan):
+class DraftPlan(StrictModel):
+    title: Title
+    description: Text = ""
+    pieces: list[Milestone]
+    questions: list[Question] = Field(min_length=2, max_length=3)
+
     @model_validator(mode="after")
     def valid_draft(self):
         if len(self.title.split()) != 6:
@@ -112,12 +124,18 @@ class DraftPlan(Plan):
         return self
 
 
-class DraftPlans(PlanSet[DraftPlan]):
-    pass
+class DraftPlans(StrictModel):
+    plans: list[DraftPlan] = Field(min_length=3, max_length=3)
 
 
-class Plans(PlanSet[Plan]):
-    pass
+class Reflection(StrictModel):
+    scene: Text = ""
+    experiment: Text = ""
+
+
+class ReflectionEdit(StrictModel):
+    previous: Reflection
+    value: Reflection
 
 
 class PlannerUpdate(Plans):

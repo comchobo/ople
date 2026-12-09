@@ -46,13 +46,13 @@ def _rollback(db: Session):
 def duplicate_planner(db: Session, user_id: str, planner_id: str, name: str | None):
     try:
         source = db.exec(
-            select(col(Planner.name), col(Planner.plans)).where(
+            select(col(Planner.name), col(Planner.plans), col(Planner.reflection)).where(
                 Planner.id == planner_id, Planner.user_id == user_id
             )
         ).one_or_none()
         if source is None:
             raise HTTPException(404, "항목을 찾을 수 없습니다.")
-        source_name, source_plans = source
+        source_name, source_plans, reflection = source
         plans = deepcopy(source_plans)
         for plan in plans:
             ids = {}
@@ -76,6 +76,7 @@ def duplicate_planner(db: Session, user_id: str, planner_id: str, name: str | No
             user_id=user_id,
             name=name or source_name[: 100 - len(suffix)] + suffix,
             plans=plans,
+            reflection=deepcopy(reflection),
             created_at=timestamp,
             updated_at=timestamp,
             is_favorite=False,

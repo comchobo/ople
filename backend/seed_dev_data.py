@@ -8,7 +8,7 @@ from db import engine
 from models.generations import Generation
 from models.planners import Planner
 from models.users import User
-from schemas.planners import KINDS, Plans
+from schemas.planners import TEMPLATE_IDS, Plans
 from services.auth.passwords import check_password, hasher
 from utils.clock import now
 
@@ -159,11 +159,12 @@ GENERATION_SPECS = (
 def build_plans(prefix: str, specs) -> list[dict]:
     plans = []
     for plan_index, (kind, (title, description, pieces, scores)) in enumerate(
-        zip(KINDS, specs, strict=True)
+        zip(TEMPLATE_IDS, specs, strict=True)
     ):
         plans.append(
             {
                 "kind": kind,
+                "template_version": 1,
                 "title": title,
                 "description": description,
                 "scores": scores,

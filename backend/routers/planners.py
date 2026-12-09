@@ -9,7 +9,10 @@ from schemas.planners import (
     PlannerFavorite,
     PlannerRename,
     PlannerUpdate,
+    Reflection,
+    ReflectionEdit,
 )
+from services.ownership import owned
 from services.planner import planners
 from services.planner.duplicate import DuplicateFailed, duplicate_planner
 
@@ -54,3 +57,13 @@ def edit_plans(planner_id: str, body: PlanEdits, user: CurrentUser, db: DB):
 @router.put("/{planner_id}/favorite", response_model=PlannerFavorite)
 def set_favorite(planner_id: str, body: PlannerFavorite, user: CurrentUser, db: DB):
     return planners.set_favorite(db, user.id, planner_id, body.is_favorite)
+
+
+@router.patch("/{planner_id}/reflection")
+def edit_reflection(planner_id: str, body: ReflectionEdit, user: CurrentUser, db: DB):
+    return planners.edit_reflection(db, user.id, planner_id, body)
+
+
+@router.get("/{planner_id}/reflection", response_model=Reflection)
+def read_reflection(planner_id: str, user: CurrentUser, db: DB):
+    return owned(db, Planner, planner_id, user.id).reflection
