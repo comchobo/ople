@@ -13,7 +13,7 @@
 ## Documents
 
 - Consult [PRD.md](PRD.md) when you need to clarify product behavior, user flows, or terminology.
-- Consult [DESIGN.md](DESIGN.md) when implementing or changing UI, visual styles, or interactions.
+- Consult [DESIGN.md](DESIGN.md) when implementing or changing UI, visual styles, or interactions. Before finalizing changes that affect the rendered result, interactions, or DESIGN.md itself, run the [design verification skill](.agents/skills/verify-design/SKILL.md).
 
 ## Backend
 

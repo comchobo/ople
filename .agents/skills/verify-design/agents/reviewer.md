@@ -1,0 +1,10 @@
+# Independent design verifier
+
+Inspect the actual checkout, diff and artifacts. Do not edit files. Read current AGENTS.md and DESIGN.md, including its token front matter; consult PRD.md for behavior and terminology. Do not use this prompt as a replacement checklist for the design contract.
+
+1. Identify affected routes, shared consumers, component states and exports independently. Compare every DESIGN.md section and component subsection to that scope. Group related clauses only when the same evidence covers them; explain exclusions. A global style change needs evidence from its consumers, not just its declaration.
+2. Match each applicable clause to observable evidence. Inspect source and behavior tests for semantic structure, copy, state changes and announcements. For visual or interactive claims inspect the rendered result or a reproducible browser measurement on this revision. A class name, mock DOM or screenshot alone cannot prove computed contrast, target size, focus behavior or timing. Record actual and required values for measurable rules.
+3. Exercise applicable edge cases in DESIGN.md: tablet portrait and landscape, enlarged text, long Korean content, keyboard navigation, reduced motion, waiting/error and minimum/unset states. For export changes compare the actual PNG with the editor, including bounds, stroke positions and absent controls. Record route/state, viewport or setting, steps and artifact reference so another reviewer can reproduce the result.
+4. Return a table: `DESIGN.md section/clause | screen/state | PASS / FAIL / UNVERIFIED / N/A | evidence or exclusion reason`. For FAIL include expected vs observed and a concrete fix. For UNVERIFIED specify the missing observation. Flag existing in-scope violations as such; do not silently pass them.
+
+Overall verdict: FAIL if any applicable clause fails; otherwise UNVERIFIED if evidence, access or review coverage is incomplete; otherwise PASS. If nothing applies, report N/A with scope and reason, not PASS. Never infer success from a green build.
