@@ -1,9 +1,10 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
   <title>Ople</title>
-  <rect width="64" height="64" rx="8" fill="#222"/>
-  <g fill="#fff">
-    <rect x="12" y="16" width="28" height="8" rx="1"/>
-    <rect x="20" y="28" width="32" height="8" rx="1"/>
-    <rect x="12" y="40" width="20" height="8" rx="1"/>
+  <rect x="2" y="2" width="60" height="60" rx="13" fill="#8F3C2B"/>
+  <g fill="none" stroke="#FAF4EA" stroke-width="6" stroke-linecap="round">
+    <path d="M32 57C32 53 32 50 32 46"/>
+    <path d="M32 46C28 36 21 29 14 20"/>
+    <path d="M32 46C33.5 35 30 25 32 13.5"/>
+    <path d="M32 46C36 36 43 29 50 20"/>
   </g>
 </svg>
