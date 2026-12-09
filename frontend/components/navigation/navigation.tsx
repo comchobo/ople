@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect } from "react";
-import { flushSaves } from "@/api/planners";
+import { flushSaves, hasPendingSaves } from "@/api/planners";
 import { confirmLeave, isInterviewActive } from "@/hooks/use-app-navigation";
 
 // Index history entries so a cancelled Back/Forward can restore its position
@@ -45,7 +45,7 @@ export function Navigation() {
       });
     }
     function unload(event: BeforeUnloadEvent) {
-      if (!isInterviewActive()) return;
+      if (!isInterviewActive() && !hasPendingSaves()) return;
       event.preventDefault();
       event.returnValue = "";
     }

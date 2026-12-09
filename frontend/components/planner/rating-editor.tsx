@@ -3,32 +3,19 @@
 import { useState } from "react";
 import type { Plan, ScoreKey } from "@/api/core";
 import { Modal } from "@/components/modal";
+import {
+  ratingLabels,
+  ratingValue,
+  scales,
+  scoreKeys,
+} from "@/hooks/planner/plan-ratings";
 
-const ratingLabels: Record<ScoreKey, string> = {
-  resources: "나의 자원",
-  appeal: "선호도",
-  confidence: "자신감",
-  coherence: "일관성",
-};
 const ratingHelp: Record<ScoreKey, string> = {
   resources: "필요한 시간·돈·기술·인맥을 얼마나 갖췄나요?",
   appeal: "이 삶의 모습에 얼마나 끌리나요?",
   confidence: "실행할 수 있다는 자신감은 어느 정도인가요?",
   coherence: "내 가치와 원하는 삶에 얼마나 맞나요?",
 };
-
-const scales: Record<ScoreKey, [string, string]> = {
-  resources: ["0", "100"],
-  appeal: ["차가움", "뜨거움"],
-  confidence: ["비어 있음", "가득 참"],
-  coherence: ["0", "100"],
-};
-
-function ratingValue(key: ScoreKey, value: number) {
-  return key === "resources" || key === "coherence"
-    ? value * 10
-    : `${value} / 10`;
-}
 
 function Scale({ score }: { score: ScoreKey }) {
   const [min, max] = scales[score];
@@ -43,14 +30,14 @@ function Scale({ score }: { score: ScoreKey }) {
 export function RatingSummary({ scores }: { scores: Plan["scores"] }) {
   return (
     <dl className="mt-3 grid gap-3">
-      {(Object.keys(ratingLabels) as ScoreKey[]).map((key) => {
+      {scoreKeys.map((key) => {
         const value = scores[key];
         return (
           <div key={key} data-score={key} className="grid gap-1 text-sm">
             <div className="flex flex-wrap justify-between gap-x-2">
               <dt>{ratingLabels[key]}</dt>{" "}
               <dd className="font-semibold tabular-nums">
-                {value == null ? "미평가" : ratingValue(key, value)}
+                {ratingValue(key, value)}
               </dd>
             </div>
             <dd>
@@ -82,42 +69,36 @@ export function RatingEditor({
   save: (scores: Plan["scores"]) => void;
   close: () => void;
 }) {
-  const [scores, setScores] = useState<Record<ScoreKey, number>>({
-    resources: 5,
-    appeal: 5,
-    confidence: 5,
-    coherence: 5,
-    ...plan.scores,
-  });
+  const [scores, setScores] = useState(plan.scores);
   return (
     <Modal title="자기평가" close={close}>
       <p className="mb-5 text-sm text-muted-ink">
         AI의 평가가 아니라, 내가 느끼는 정도를 표시합니다.
       </p>
-      {Object.entries(ratingLabels).map(([key, label]) => (
+      {scoreKeys.map((key) => (
         <div className="mt-4 border-t border-rule pt-4" key={key}>
           <label className="text-sm font-semibold" htmlFor={`score-${key}`}>
-            {label} · {ratingValue(key as ScoreKey, scores[key as ScoreKey])}
+            {ratingLabels[key]} · {ratingValue(key, scores[key])}
           </label>
-          <p className="mt-1 text-sm text-muted-ink">
-            {ratingHelp[key as ScoreKey]}
-          </p>
+          <p className="mt-1 text-sm text-muted-ink">{ratingHelp[key]}</p>
           <input
             className="min-h-11 w-full"
             id={`score-${key}`}
             type="range"
-            min={0}
+            min={-1}
             max={10}
             step={1}
-            value={scores[key as ScoreKey]}
-            aria-valuetext={String(
-              ratingValue(key as ScoreKey, scores[key as ScoreKey]),
-            )}
-            onChange={(e) =>
-              setScores({ ...scores, [key]: Number(e.target.value) })
-            }
+            value={scores[key] ?? -1}
+            aria-valuetext={ratingValue(key, scores[key])}
+            onChange={(e) => {
+              const value = Number(e.target.value);
+              const next = { ...scores };
+              if (value < 0) delete next[key];
+              else next[key] = value;
+              setScores(next);
+            }}
           />
-          <Scale score={key as ScoreKey} />
+          <Scale score={key} />
         </div>
       ))}
       <div className="mt-6 flex flex-wrap justify-between gap-2 border-t border-rule pt-4">

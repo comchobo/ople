@@ -3,7 +3,7 @@ from unittest.mock import Mock
 import pytest
 from sqlmodel import select
 
-from models.recordings import Recording
+from models.recordings import InterviewQuestion, Recording
 from schemas.interviews import Question, Summary
 from services.external.exceptions import ProviderError
 from services.interview import questions, summaries
@@ -32,6 +32,10 @@ def test_question_and_summary_validate_answer_count_and_recording_ownership(
     assert client.post("/api/interview/question", json=body).json() == {"question": "다음 질문"}
     assert llm.call_args.args[2] == body
     assert "2번째" in llm.call_args.args[1]
+    question = db.get(InterviewQuestion, (signed_in.id, "i", 1))
+    assert question is not None and question.text == "다음 질문"
+    assert client.post("/api/interview/question", json=body).json() == {"question": "다음 질문"}
+    assert llm.call_count == 1
     item.user_id = "other"
     db.add(item)
     db.commit()
@@ -71,7 +75,7 @@ def test_invalid_audio_size_is_rejected_before_storage_or_transcription(
     response = client.post(
         "/api/interview/recording",
         files={"audio": ("voice.webm", audio, "audio/webm")},
-        data={"interview_id": "i", "question_index": "0", "duration": "3"},
+        data={"interview_id": "i", "question_index": "0", "duration": "3", "question": "질문"},
     )
     assert response.status_code == 413
     assert db.exec(select(Recording)).all() == []
@@ -87,7 +91,7 @@ def test_transcription_failure_keeps_private_audio_and_metadata(
     response = client.post(
         "/api/interview/recording",
         files={"audio": ("voice.webm", b"audio", "audio/webm;codecs=opus")},
-        data={"interview_id": "i", "question_index": "0", "duration": "3"},
+        data={"interview_id": "i", "question_index": "0", "duration": "3", "question": "질문"},
     )
     assert response.status_code == 502 and response.json() == {"detail": "인식 실패"}
     item = db.exec(select(Recording)).one()
@@ -95,3 +99,23 @@ def test_transcription_failure_keeps_private_audio_and_metadata(
     assert item.user_id == signed_in.id and item.content_type == "audio/webm"
     assert path.read_bytes() == b"audio"
     assert path.stat().st_mode & 0o777 == 0o600
+    assert (item.question, item.transcript) == ("질문", None)
+
+
+def test_transcript_persists_before_planner_creation(client, db, signed_in, tmp_path, monkeypatch):
+    monkeypatch.setattr(recording_files, "RECORDINGS_DIR", tmp_path)
+    monkeypatch.setattr(recordings, "transcribe", Mock(return_value="나의 답변"))
+    response = client.post(
+        "/api/interview/recording",
+        files={"audio": ("voice.webm", b"audio", "audio/webm")},
+        data={"interview_id": "i", "question_index": "0", "duration": "3", "question": "질문"},
+    )
+    item = db.exec(select(Recording)).one()
+    assert response.json() == {"recording_id": item.id, "text": "나의 답변"}
+    assert (item.question, item.transcript) == ("질문", "나의 답변")
+    assert (tmp_path / item.filename).read_bytes() == b"audio"
+    body = {
+        "interview_id": "i",
+        "answers": [{"question": "질문", "answer": "다른 답변", "recording_id": item.id}],
+    }
+    assert client.post("/api/interview/question", json=body).status_code == 400

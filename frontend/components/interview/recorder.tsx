@@ -1,7 +1,7 @@
 "use client";
 
 import { Mic, Pause, Play, RotateCcw, Send } from "lucide-react";
-import { type RefObject, useRef, useState } from "react";
+import { type RefObject, useEffect, useRef, useState } from "react";
 import { Modal } from "@/components/modal";
 import {
   RECORDING_LIMIT_SECONDS,
@@ -11,9 +11,11 @@ import {
 export function Recorder({
   submit,
   busy,
+  onRecordingChange,
 }: {
   submit: (blob: Blob, duration: number) => Promise<void>;
   busy: boolean;
+  onRecordingChange?: (recording: boolean) => void;
 }) {
   const {
     state,
@@ -27,6 +29,9 @@ export function Recorder({
     reset,
     send,
   } = useRecorder(submit);
+  useEffect(() => {
+    onRecordingChange?.(starting || state === "recording");
+  }, [starting, state, onRecordingChange]);
   const remaining = RECORDING_LIMIT_SECONDS - seconds;
   const atLimit = remaining === 0;
   const warning = remaining > 0 && remaining <= 30;
@@ -88,9 +93,13 @@ export function Recorder({
           }
           disabled={busy || starting || atLimit || oversized}
           onClick={() => {
-            if (state === "idle") void start();
-            else if (state === "recording") pause();
-            else resume();
+            if (state === "recording") pause();
+            else {
+              if (typeof window.speechSynthesis !== "undefined")
+                window.speechSynthesis.cancel();
+              if (state === "idle") void start();
+              else resume();
+            }
           }}
         >
           {state === "idle" ? (

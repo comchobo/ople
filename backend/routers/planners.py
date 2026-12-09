@@ -3,7 +3,13 @@ from fastapi.responses import JSONResponse, Response
 
 from models.planners import Planner
 from routers.dependencies import DB, CurrentUser
-from schemas.planners import PlannerDuplicate, PlannerFavorite, PlannerUpdate
+from schemas.planners import (
+    PlanEdits,
+    PlannerDuplicate,
+    PlannerFavorite,
+    PlannerRename,
+    PlannerUpdate,
+)
 from services.planner import planners
 from services.planner.duplicate import DuplicateFailed, duplicate_planner
 
@@ -33,6 +39,16 @@ def update_planner(planner_id: str, body: PlannerUpdate, user: CurrentUser, db: 
 def delete_planner(planner_id: str, user: CurrentUser, db: DB):
     planners.delete_planner(db, user.id, planner_id)
     return {"ok": True}
+
+
+@router.patch("/{planner_id}")
+def rename(planner_id: str, body: PlannerRename, user: CurrentUser, db: DB):
+    return planners.rename_planner(db, user.id, planner_id, body.name)
+
+
+@router.patch("/{planner_id}/plans")
+def edit_plans(planner_id: str, body: PlanEdits, user: CurrentUser, db: DB):
+    return planners.edit_plans(db, user.id, planner_id, body)
 
 
 @router.put("/{planner_id}/favorite", response_model=PlannerFavorite)

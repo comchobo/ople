@@ -1,7 +1,19 @@
-import { api, type Planner } from "./core";
+import { ApiError } from "@/lib/api-error";
+import { api, type Plan, type Planner } from "./core";
 
 export function listPlanners() {
   return api<Planner[]>("/planners");
+}
+
+export async function renamePlanner(id: string, name: string) {
+  const result = await api<Pick<Planner, "name">>(
+    `/planners/${encodeURIComponent(id)}`,
+    { name },
+    "PATCH",
+  );
+  const failed = failedSaves.get(id);
+  if (failed) failed.value.name = result.name;
+  return result;
 }
 
 export async function deletePlanner(id: string) {
@@ -15,38 +27,188 @@ export async function deletePlanner(id: string) {
 }
 
 // Serialize writes per planner so an older in-flight save cannot overwrite a newer edit.
-const saves = new Map<string, Promise<void>>();
-const failedSaves = new Map<string, string>();
+function deferred<T>() {
+  let resolve: (value: T) => void = () => {};
+  const promise = new Promise<T>((complete) => {
+    resolve = complete;
+  });
+  return { promise, resolve };
+}
+
+type Save = {
+  value: Planner;
+  accountId: string;
+  done: ReturnType<typeof deferred<boolean>>;
+  edits?: PlanEdit[];
+};
+type PlanWrite = {
+  index: number;
+  previous: Plan;
+  value: Plan;
+};
+type PlanEdit = PlanWrite & { unresolved?: PlanWrite };
+type Queue = {
+  pending?: Save;
+  drained: ReturnType<typeof deferred<void>>;
+};
+const saves = new Map<string, Queue>();
+const failedSaves = new Map<
+  string,
+  Omit<Save, "done"> & { conflict?: boolean }
+>();
 let failureCount = 0;
 
-export function savePlanner(planner: Planner, accountId = "") {
+function mergeEdits(older: PlanEdit[], newer: PlanEdit[]) {
+  const result = new Map(older.map((edit) => [edit.index, edit]));
+  for (const edit of newer) {
+    const prior = result.get(edit.index);
+    result.set(edit.index, {
+      ...edit,
+      previous: prior?.previous ?? edit.previous,
+      unresolved: prior?.unresolved ?? edit.unresolved,
+    });
+  }
+  return [...result.values()];
+}
+
+export function savePlanner(
+  planner: Planner,
+  accountId = "",
+  previous?: Planner,
+) {
+  const current = saves.get(planner.id);
   const value = structuredClone(planner);
-  const pending = (saves.get(value.id) ?? Promise.resolve())
-    .then(() =>
-      api<Planner>(
-        `/planners/${encodeURIComponent(value.id)}`,
-        { name: value.name, plans: value.plans },
-        "PUT",
-      ),
-    )
-    .then(
-      () => {
-        failedSaves.delete(value.id);
-      },
-      () => {
-        failedSaves.set(value.id, accountId);
-        failureCount += 1;
-      },
+  const next: Save = {
+    value,
+    accountId,
+    done: current?.pending?.done ?? deferred<boolean>(),
+  };
+  if (previous) {
+    const edits = value.plans.flatMap((plan, index) =>
+      previous.plans[index] !== planner.plans[index]
+        ? [
+            {
+              index,
+              previous: structuredClone(previous.plans[index]),
+              value: plan,
+            },
+          ]
+        : [],
     );
-  saves.set(value.id, pending);
-  void pending.finally(() => {
-    if (saves.get(value.id) === pending) saves.delete(value.id);
-  });
-  return pending;
+    const failed = failedSaves.get(planner.id);
+    next.edits = current
+      ? mergeEdits(current.pending?.edits ?? [], edits)
+      : mergeEdits(
+          failed?.accountId === accountId ? (failed.edits ?? []) : [],
+          edits,
+        );
+  }
+  if (current) {
+    current.pending = next;
+  } else {
+    const queue: Queue = { drained: deferred<void>() };
+    saves.set(planner.id, queue);
+    void drain(queue, next);
+  }
+  return next.done.promise;
+}
+
+async function drain(queue: Queue, next: Save) {
+  const id = next.value.id;
+  let item: Save | undefined = next;
+  while (item) {
+    const { value, accountId, done } = item;
+    if (item.edits) {
+      const failed: PlanEdit[] = [];
+      let conflict = false;
+      for (const { unresolved, ...latest } of item.edits) {
+        let edit = latest;
+        let unconfirmed = unresolved;
+        async function write(value: PlanWrite) {
+          const send = () =>
+            api<Planner>(
+              `/planners/${encodeURIComponent(id)}/plans`,
+              { edits: [value] },
+              "PATCH",
+            );
+          try {
+            await send();
+          } catch (cause) {
+            if (cause instanceof ApiError && cause.status < 500) throw cause;
+            await send();
+          }
+        }
+        try {
+          if (unconfirmed) {
+            await write(unconfirmed);
+            edit = { ...latest, previous: unconfirmed.value };
+            unconfirmed = undefined;
+          }
+          await write(edit);
+        } catch (cause) {
+          const definitive = cause instanceof ApiError && cause.status < 500;
+          failed.push({
+            ...edit,
+            unresolved: definitive ? undefined : (unconfirmed ?? edit),
+          });
+          conflict ||= cause instanceof ApiError && cause.status === 409;
+        }
+      }
+      if (failed.length) {
+        failedSaves.set(id, { accountId, value, edits: failed, conflict });
+        if (queue.pending?.edits)
+          queue.pending.edits = mergeEdits(failed, queue.pending.edits);
+        failureCount += 1;
+      } else failedSaves.delete(id);
+      done.resolve(!failed.length);
+    } else
+      try {
+        await api<Planner>(
+          `/planners/${encodeURIComponent(value.id)}`,
+          { name: value.name, plans: value.plans },
+          "PUT",
+        );
+        failedSaves.delete(id);
+        done.resolve(true);
+      } catch {
+        failedSaves.set(id, { accountId, value, edits: item.edits });
+        failureCount += 1;
+        done.resolve(false);
+      }
+    item = queue.pending;
+    queue.pending = undefined;
+  }
+  saves.delete(id);
+  queue.drained.resolve();
 }
 
 export async function flushSaves() {
-  while (saves.size) await Promise.all([...saves.values()]);
+  while (saves.size)
+    await Promise.all(
+      [...saves.values()].map(({ drained }) => drained.promise),
+    );
+}
+
+export function hasPendingSaves() {
+  return saves.size > 0 || failedSaves.size > 0;
+}
+
+export function unsavedPlanner(id: string, accountId: string, saved?: Planner) {
+  const failed = failedSaves.get(id);
+  if (failed?.accountId !== accountId) return;
+  if (!saved || !failed.edits) return failed.value;
+  const plans = [...saved.plans];
+  for (const edit of failed.edits) plans[edit.index] = edit.value;
+  return { ...saved, plans };
+}
+
+export function hasPlanConflict(id: string, accountId: string) {
+  const failed = failedSaves.get(id);
+  return failed?.accountId === accountId && Boolean(failed.conflict);
+}
+
+export function discardUnsavedPlanner(id: string, accountId: string) {
+  if (failedSaves.get(id)?.accountId === accountId) failedSaves.delete(id);
 }
 
 export class PlannerSaveError extends Error {
@@ -63,7 +225,7 @@ export async function waitForPlannerSaves(accountId: string) {
   await flushSaves();
   if (
     before !== failureCount ||
-    [...failedSaves.values()].includes(accountId)
+    [...failedSaves.values()].some((failed) => failed.accountId === accountId)
   ) {
     throw new PlannerSaveError();
   }

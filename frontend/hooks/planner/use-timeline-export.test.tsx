@@ -1,6 +1,7 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
-import type { Piece } from "@/api/core";
+import type { Piece, Plan } from "@/api/core";
+import { paintPaper } from "./plan-paper";
 import { useTimelineExport } from "./use-timeline-export";
 
 const piece: Piece = {
@@ -11,10 +12,24 @@ const piece: Piece = {
   start: 12,
   duration: 6,
 };
+const plan: Plan = {
+  kind: "첫 번째 플랜",
+  title: "나의 삶",
+  description: "",
+  pieces: [piece],
+  questions: ["어떤 점을 탐색할까?"],
+  scores: { resources: 0 },
+  ink: {
+    strokes: [[{ x: 30, y: 35, pressure: 0.5 }]],
+    erased_draft: [
+      { block: "question:0", path: [{ x: 40, y: 6, pressure: 0.5 }] },
+    ],
+  },
+};
 beforeEach(() => {
   Object.defineProperty(document, "fonts", {
     configurable: true,
-    value: { ready: Promise.resolve() },
+    value: { load: vi.fn().mockResolvedValue([]) },
   });
 });
 afterEach(() => {
@@ -25,23 +40,31 @@ afterEach(() => {
 
 function canvasContext() {
   const context = {
-    scale: vi.fn(),
+    setTransform: vi.fn(),
+    clearRect: vi.fn(),
+    save: vi.fn(),
+    restore: vi.fn(),
+    rect: vi.fn(),
+    clip: vi.fn(),
+    translate: vi.fn(),
     fillRect: vi.fn(),
     beginPath: vi.fn(),
     moveTo: vi.fn(),
     lineTo: vi.fn(),
     stroke: vi.fn(),
     fillText: vi.fn(),
-    strokeRect: vi.fn(),
-    save: vi.fn(),
-    rect: vi.fn(),
-    clip: vi.fn(),
-    restore: vi.fn(),
+    measureText: vi.fn((text: string) => ({ width: text.length * 14 })),
+    arc: vi.fn(),
+    fill: vi.fn(),
+    set globalCompositeOperation(value: string) {
+      composites.push(value);
+    },
   };
+  const composites: string[] = [];
   vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(
     context as unknown as CanvasRenderingContext2D,
   );
-  return context;
+  return { ...context, composites };
 }
 
 it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤 URL을 해제한다", async () => {
@@ -63,31 +86,34 @@ it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤
   const click = vi
     .spyOn(HTMLAnchorElement.prototype, "click")
     .mockImplementation(() => {});
-  let ready!: () => void;
-  Object.defineProperty(document, "fonts", {
-    configurable: true,
-    value: {
-      ready: new Promise<void>((resolve) => {
-        ready = resolve;
-      }),
-    },
-  });
   const { result } = renderHook(() => useTimelineExport());
   let pending!: Promise<void>;
   act(() => {
-    pending = result.current.download([piece], "계획/A:B");
+    pending = result.current.download(plan, "계획/A:B");
   });
   expect(result.current.exporting).toBe(true);
   await act(async () => {
-    ready();
     await pending;
   });
   expect(result.current.exporting).toBe(false);
   expect(result.current.error).toBe("");
-  expect(context.fillRect).toHaveBeenCalledWith(240, 43, 120, 44);
-  expect(context.fillText).toHaveBeenCalledWith("0년", 8, 19);
-  expect(context.fillText).toHaveBeenCalledWith("5년", 1192, 19);
-  expect(context.fillText).toHaveBeenCalledWith("작은 실험", 246, 58);
+  for (const text of [
+    "나의 삶",
+    "0년 · 지금",
+    "5년",
+    "작은 실험",
+    "• 어떤 점을 탐색할까?",
+    "나의 자원 · 0 (0 ↔ 100)",
+  ]) {
+    expect(context.fillText).toHaveBeenCalledWith(
+      text,
+      expect.any(Number),
+      expect.any(Number),
+    );
+  }
+  expect(context.composites).toContain("destination-out");
+  expect(context.arc).toHaveBeenCalledWith(30, 35, 2.25, 0, 2 * Math.PI);
+  expect(context.arc).toHaveBeenCalledWith(40, 6, 12, 0, 2 * Math.PI);
   expect(createObjectURL).toHaveBeenCalledWith(blob);
   const anchor = click.mock.instances[0] as HTMLAnchorElement;
   expect(anchor.download).toBe("계획_A_B.png");
@@ -107,25 +133,78 @@ it("Canvas 인코딩 실패를 오류 상태로 제공하고 다운로드하지 
     .mockImplementation(() => {});
   const { result } = renderHook(() => useTimelineExport());
   await act(async () => {
-    await result.current.download([piece], "계획");
+    await result.current.download(plan, "계획");
   });
   expect(result.current.error).toBe("이미지 생성에 실패했습니다.");
   expect(result.current.exporting).toBe(false);
   expect(click).not.toHaveBeenCalled();
 });
 
-it("안전한 이미지 크기를 초과하면 Canvas를 생성하지 않는다", async () => {
+it("안전한 이미지 크기를 초과하면 PNG를 인코딩하지 않는다", async () => {
   const { result } = renderHook(() => useTimelineExport());
-  const create = vi.spyOn(document, "createElement");
+  canvasContext();
+  const encode = vi.spyOn(HTMLCanvasElement.prototype, "toBlob");
   await act(async () => {
     await result.current.download(
-      Array.from({ length: 250 }, () => piece),
+      { ...plan, pieces: Array.from({ length: 2200 }, () => piece) },
       "계획",
     );
   });
   expect(result.current.error).toBe(
-    "타임라인이 너무 커서 이미지로 저장할 수 없습니다.",
+    "플랜이 너무 길어 종이 영역에 모두 표시할 수 없어요.",
   );
   expect(result.current.exporting).toBe(false);
-  expect(create).not.toHaveBeenCalledWith("canvas");
+  expect(encode).not.toHaveBeenCalled();
+});
+
+it("타임라인이 길어져도 탐색 질문에 지운 자국이 붙어 있고 활동을 모두 그린다", () => {
+  const context = canvasContext();
+  const canvas = document.createElement("canvas");
+  const initial = paintPaper(canvas, plan);
+  const original = context.translate.mock.calls[0][1];
+  const rating = initial.blocks.find(({ id }) => id === "rating:resources");
+  if (!rating) throw new Error("자기평가 위치 누락");
+  context.translate.mockClear();
+  context.fillText.mockClear();
+  context.arc.mockClear();
+  const expanded = paintPaper(canvas, {
+    ...plan,
+    ink: {
+      strokes: [
+        [{ x: 65, y: original + 10, pressure: 0.5 }],
+        [{ x: 130, y: rating.top + 10, pressure: 0.5 }],
+      ],
+      erased_draft: plan.ink?.erased_draft ?? [],
+      anchors: [
+        { block: "question:0", top: original },
+        { block: rating.id, top: rating.top },
+      ],
+    },
+    pieces: Array.from({ length: 201 }, () => ({
+      ...piece,
+      description: "한 줄\n두 줄\n세 줄\n네 줄",
+    })),
+  });
+  expect(context.translate.mock.calls[0][1]).toBeGreaterThan(original);
+  const expandedRating = expanded.blocks.find(({ id }) => id === rating.id);
+  if (!expandedRating) throw new Error("자기평가 위치 누락");
+  expect(expandedRating.top).toBeGreaterThan(rating.top);
+  expect(context.arc).toHaveBeenCalledWith(
+    130,
+    expandedRating.top + 10,
+    2.25,
+    0,
+    2 * Math.PI,
+  );
+  expect(context.arc).toHaveBeenCalledWith(
+    65,
+    context.translate.mock.calls[0][1] + 10,
+    2.25,
+    0,
+    2 * Math.PI,
+  );
+  expect(
+    context.fillText.mock.calls.filter(([text]) => text === piece.title),
+  ).toHaveLength(201);
+  expect(canvas.width * canvas.height).toBeLessThan(12_020_000);
 });

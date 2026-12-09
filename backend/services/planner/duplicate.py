@@ -55,8 +55,21 @@ def duplicate_planner(db: Session, user_id: str, planner_id: str, name: str | No
         source_name, source_plans = source
         plans = deepcopy(source_plans)
         for plan in plans:
+            ids = {}
             for piece in plan["pieces"]:
+                old = piece["id"]
                 piece["id"] = uid()
+                ids[old] = piece["id"]
+            ink = plan.get("ink") or {}
+            for anchor in [*ink.get("erased_draft", []), *(ink.get("anchors") or [])]:
+                if not anchor:
+                    continue
+                block = anchor["block"]
+                if block.startswith("piece:"):
+                    marker, sep, key = block.removeprefix("piece:").partition(":")
+                    old_id, field_sep, field = key.rpartition(":")
+                    if sep and field_sep and old_id in ids:
+                        anchor["block"] = f"piece:{marker}:{ids[old_id]}:{field}"
         timestamp = now()
         suffix = "(사본)"
         copy = Planner(

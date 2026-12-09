@@ -7,6 +7,7 @@ import {
   duplicatePlanner,
   flushSaves,
   listPlanners,
+  renamePlanner,
   saveFavorite,
   savePlanner,
   waitForPlannerSaves,
@@ -18,6 +19,9 @@ export function usePlanners(user: User | null) {
   const [planners, setPlanners] = useState<Planner[]>([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
+  const [saveStatus, setSaveStatus] = useState<"saving" | "failed" | null>(
+    null,
+  );
   const version = useRef(0);
   const revision = useRef(0);
   const listRequest = useRef(0);
@@ -48,6 +52,7 @@ export function usePlanners(user: User | null) {
     const account = ++version.current;
     setPlanners([]);
     setError("");
+    setSaveStatus(null);
     localEdits.current.clear();
     favoriteEdits.current.clear();
     setLoading(true);
@@ -64,8 +69,9 @@ export function usePlanners(user: User | null) {
       version.current += 1;
     };
   }, [user, refresh]);
-  function change(value: Planner) {
-    localEdits.current.set(value.id, ++revision.current);
+  function change(value: Planner, previous?: Planner) {
+    const edit = ++revision.current;
+    localEdits.current.set(value.id, edit);
     setPlanners((current) =>
       current.map((item) =>
         item.id === value.id
@@ -73,7 +79,14 @@ export function usePlanners(user: User | null) {
           : item,
       ),
     );
-    if (user) void savePlanner(value, user.id);
+    if (user) {
+      const account = version.current;
+      setSaveStatus("saving");
+      void savePlanner(value, user.id, previous).then((ok) => {
+        if (account === version.current && edit === revision.current)
+          setSaveStatus(ok ? null : "failed");
+      });
+    }
   }
   async function setFavorite(id: string, isFavorite: boolean) {
     const account = version.current;
@@ -85,6 +98,21 @@ export function usePlanners(user: User | null) {
         item.id === id ? { ...item, is_favorite: saved.is_favorite } : item,
       ),
     );
+  }
+  async function rename(id: string, name: string) {
+    const account = version.current;
+    try {
+      const saved = await renamePlanner(id, name);
+      if (account !== version.current) return;
+      localEdits.current.set(id, ++revision.current);
+      setPlanners((items) =>
+        items.map((item) =>
+          item.id === id ? { ...item, name: saved.name } : item,
+        ),
+      );
+    } catch (cause) {
+      if (account === version.current) setError((cause as Error).message);
+    }
   }
   async function duplicate(id: string, name: string | null) {
     const account = version.current;
@@ -137,6 +165,8 @@ export function usePlanners(user: User | null) {
     setError,
     refresh,
     change,
+    rename,
+    saveStatus,
     setFavorite,
     remove,
     duplicate,

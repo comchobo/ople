@@ -23,6 +23,8 @@ def completed_interview(db, signed_in):
             question_index=index,
             filename=f"{index}.webm",
             content_type="audio/webm",
+            question=f"질문 {index}",
+            transcript=f"답변 {index}",
         )
         db.add(item)
         db.flush()
@@ -77,3 +79,52 @@ def test_generation_rejects_mismatched_recording_without_creating_job(
     assert response.status_code == 400
     assert response.json() == {"detail": "인터뷰 녹음 정보가 올바르지 않습니다."}
     assert db.exec(select(Generation)).all() == []
+
+
+def test_completed_answers_start_generation_without_exposing_or_requiring_summary(
+    client, database, completed_interview, monkeypatch, plans_data
+):
+    monkeypatch.setattr(generations, "engine", database)
+    generator = Mock(return_value=Plans.model_validate(plans_data))
+    monkeypatch.setattr(generations, "generate_plans", generator)
+    completed_interview.pop("summary")
+    url = f"/api/generations/{uuid4()}"
+    created = client.post(url, json=completed_interview)
+    assert created.json()["status"] == "pending"
+    finished = client.get("/api/generations").json()[0]
+    assert finished["status"] == "completed" and finished["planner_id"]
+    assert "answers" not in finished and "summary" not in finished
+    assert client.post(url, json=completed_interview).json() == finished
+    generator.assert_called_once_with(completed_interview)
+
+
+def test_tenth_upload_persists_generation_without_another_client_request(
+    client, database, completed_interview, monkeypatch, plans_data, tmp_path
+):
+    from services.recording import storage, uploads
+
+    monkeypatch.setattr(storage, "RECORDINGS_DIR", tmp_path)
+    monkeypatch.setattr(uploads, "transcribe", Mock(return_value="마지막 답변"))
+    monkeypatch.setattr(generations, "engine", database)
+    generator = Mock(return_value=Plans.model_validate(plans_data))
+    monkeypatch.setattr(generations, "generate_plans", generator)
+    job_id = str(uuid4())
+    data = {
+        "interview_id": "interview",
+        "question_index": "9",
+        "duration": "3",
+        "question": "마지막 질문",
+        "job_id": job_id,
+        "previous_recording_ids": [a["recording_id"] for a in completed_interview["answers"][:9]],
+    }
+    for expected in ("pending", "completed"):
+        response = client.post(
+            "/api/interview/recording",
+            data=data,
+            files={"audio": ("answer.webm", b"audio", "audio/webm")},
+        )
+        assert response.is_success, response.text
+        assert response.json()["job"]["status"] == expected
+    generator.assert_called_once()
+    assert generator.call_args.args[0]["answers"][-1]["answer"] == "마지막 답변"
+    assert client.get("/api/generations").json()[0]["id"] == job_id

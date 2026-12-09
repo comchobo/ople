@@ -8,12 +8,10 @@ export function createGeneration(
   id: string,
   interviewId: string,
   answers: Answer[],
-  summary: string,
 ) {
   return api<Job>(`/generations/${encodeURIComponent(id)}`, {
     interview_id: interviewId,
     answers,
-    summary,
   });
 }
 

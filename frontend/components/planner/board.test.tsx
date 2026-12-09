@@ -53,7 +53,7 @@ describe("플래너 편집", () => {
   it("PNG 생성 실패를 보드에 표시하고 다시 저장할 수 있게 한다", async () => {
     Object.defineProperty(document, "fonts", {
       configurable: true,
-      value: { ready: Promise.resolve() },
+      value: { load: vi.fn().mockResolvedValue([]) },
     });
     vi.spyOn(HTMLCanvasElement.prototype, "getContext").mockReturnValue(null);
     try {
@@ -66,14 +66,12 @@ describe("플래너 편집", () => {
         />,
       );
       const user = userEvent.setup();
-      await user.click(
-        screen.getByRole("button", { name: "타임라인 PNG 저장" }),
-      );
+      await user.click(screen.getByRole("button", { name: "플랜 PNG 저장" }));
       expect(await screen.findByRole("alert")).toHaveTextContent(
         "이미지를 생성할 수 없습니다.",
       );
       expect(
-        screen.getByRole("button", { name: "타임라인 PNG 저장" }),
+        screen.getByRole("button", { name: "플랜 PNG 저장" }),
       ).toBeEnabled();
     } finally {
       Reflect.deleteProperty(document, "fonts");
@@ -149,15 +147,15 @@ describe("플래너 편집", () => {
     render(
       <RatingEditor plan={planner.plans[0]} save={save} close={vi.fn()} />,
     );
-    fireEvent.change(screen.getByRole("slider", { name: "나의 자원 · 50" }), {
-      target: { value: "8" },
-    });
+    fireEvent.change(
+      screen.getByRole("slider", { name: "나의 자원 · 미평가" }),
+      {
+        target: { value: "8" },
+      },
+    );
     await user.click(screen.getByRole("button", { name: "저장" }));
     expect(save).toHaveBeenCalledWith({
       resources: 8,
-      appeal: 5,
-      confidence: 5,
-      coherence: 5,
     });
     await user.click(screen.getByRole("button", { name: "평가 초기화" }));
     expect(save).toHaveBeenLastCalledWith({});

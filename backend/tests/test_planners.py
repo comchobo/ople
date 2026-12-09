@@ -8,7 +8,7 @@ from sqlmodel import select
 from models.generations import Generation
 from models.planners import Planner
 from models.users import User
-from schemas.planners import Plans
+from schemas.planners import DraftPlans, Plans
 from services.ownership import owned
 from services.planner import generations
 
@@ -33,6 +33,32 @@ def test_activity_count_has_no_unapproved_limit(plans_data):
     piece = plans_data["plans"][0]["pieces"][0]
     plans_data["plans"][0]["pieces"] = [{**piece, "id": f"activity-{i}"} for i in range(201)]
     assert len(Plans.model_validate(plans_data).plans[0].pieces) == 201
+
+
+def test_generated_drafts_require_six_words_distinct_questions_and_timeline(plans_data):
+    for plan in plans_data["plans"]:
+        plan["title"] = "작은 실험으로 나에게 맞는 일을 찾는다"
+        plan["questions"] = ["누구와 시작할까?", "무엇을 먼저 배울까?"]
+        plan["pieces"].append(
+            {
+                "id": "life",
+                "title": "친구와 작업실 열기",
+                "category": "creative",
+                "start": 51,
+                "duration": 9,
+            }
+        )
+    DraftPlans.model_validate(plans_data)
+    plan = plans_data["plans"][0]
+    for key, invalid in (
+        ("title", "짧은 제목"),
+        ("questions", ["한 질문", "두 번째", "두 번째"]),
+        ("pieces", plan["pieces"][:1]),
+    ):
+        value, plan[key] = plan[key], invalid
+        with pytest.raises(ValidationError):
+            DraftPlans.model_validate(plans_data)
+        plan[key] = value
 
 
 def test_ownership_is_enforced(db, plans_data):

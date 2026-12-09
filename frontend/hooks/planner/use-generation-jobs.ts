@@ -40,10 +40,16 @@ export function useGenerationJobs(
     };
   }, [user, refresh]);
   useEffect(() => {
-    if (!poll || !user || !jobs.some((job) => job.status === "running")) return;
+    if (
+      !poll ||
+      !user ||
+      !jobs.some((job) => job.status === "running" || job.status === "pending")
+    )
+      return;
     const timer = setInterval(() => {
-      void refresh().catch(() => {});
-      void Promise.resolve(onPoll?.()).catch(() => {});
+      void refresh()
+        .then(() => onPoll?.())
+        .catch(() => {});
     }, 3000);
     return () => clearInterval(timer);
   }, [poll, user, jobs, refresh, onPoll]);

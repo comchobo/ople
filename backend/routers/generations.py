@@ -1,4 +1,4 @@
-from fastapi import APIRouter
+from fastapi import APIRouter, BackgroundTasks
 
 from models.generations import Generation
 from routers.dependencies import DB, CurrentUser
@@ -24,8 +24,13 @@ def list_generations(user: CurrentUser, db: DB):
 
 
 @router.post("/{job_id}")
-def create_generation(job_id: str, body: Generate, user: CurrentUser, db: DB):
-    return job_info(generations.create_job(db, user, job_id, body))
+def create_generation(
+    job_id: str, body: Generate, user: CurrentUser, db: DB, tasks: BackgroundTasks
+):
+    job = generations.create_job(db, user, job_id, body)
+    if body.summary is None and job.status == "pending":
+        tasks.add_task(generations.run_generation, job.id, user.id)
+    return job_info(job)
 
 
 @router.post("/{job_id}/run")
