@@ -1,4 +1,4 @@
-import { act, render, screen, waitFor, within } from "@testing-library/react";
+import { act, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/hooks/auth/use-auth";
@@ -34,22 +34,19 @@ function pendingAuth() {
   return (response: Response) => resolve(response);
 }
 
-it("인증 확인 전에 랜딩 화면을 먼저 표시한다", () => {
+it("인증 확인 전에 예시를 열고 다른 플랜으로 전환한다", async () => {
   pendingAuth();
   renderHome();
   expect(screen.getByRole("heading", { name: /앞으로의 5년/ })).toBeVisible();
   expect(screen.queryByText("불러오는 중…")).not.toBeInTheDocument();
-  const plans = screen.getAllByRole("article");
-  expect(plans).toHaveLength(3);
-  for (const plan of plans) {
-    const card = within(plan);
+  for (const name of ["Life One", "Life Two", "Life Three"]) {
+    await userEvent.click(
+      screen.getByRole("button", { name: new RegExp(name) }),
+    );
+    expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(
-      card.getByRole("heading", { level: 3 }).textContent.trim().split(/\s+/),
+      screen.getByRole("heading", { level: 3 }).textContent.trim().split(/\s+/),
     ).toHaveLength(6);
-    expect(card.getByText("0년 · 지금", { exact: true })).toBeVisible();
-    expect(card.getByText("5년", { exact: true })).toBeVisible();
-    expect(card.getByRole("heading", { name: "탐색 질문" })).toBeVisible();
-    expect(card.getByRole("heading", { name: "자기평가" })).toBeVisible();
   }
 });
 

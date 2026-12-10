@@ -66,6 +66,7 @@ it("손바닥을 무시하고 필압을 저장하며 지우기 도구를 층별�
   fireEvent.pointerDown(canvas, pen);
   fireEvent.pointerUp(canvas, pen);
   expect(save).toHaveBeenLastCalledWith({
+    layout: 2,
     strokes: [],
     erased_draft: erased.erased_draft,
     anchors: [],

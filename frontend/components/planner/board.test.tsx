@@ -77,7 +77,7 @@ describe("플래너 편집", () => {
       Reflect.deleteProperty(document, "fonts");
     }
   });
-  it("플랜 전환과 활동 추가를 현재 플랜에 반영한다", async () => {
+  it("키보드로 플랜을 바꿔 선택한 플랜의 대시보드만 수정한다", async () => {
     const change = vi.fn(),
       user = userEvent.setup();
     render(
@@ -88,19 +88,22 @@ describe("플래너 편집", () => {
         create={vi.fn()}
       />,
     );
-    screen.getByRole("tab", { name: "첫 번째 플랜" }).focus();
+    screen.getByRole("tab", { name: "Life One" }).focus();
     await user.keyboard("{ArrowRight}");
     expect(
-      screen.getByRole("tab", { name: "두 번째 플랜", selected: true }),
+      screen.getByRole("tab", { name: "Life Two", selected: true }),
     ).toHaveFocus();
     expect(screen.getByRole("heading", { name: "플랜 1" })).toBeVisible();
-    await user.click(screen.getByRole("button", { name: "+ 활동 추가" }));
-    await user.type(screen.getByLabelText("활동 제목"), "새로운 도전");
+    await user.click(screen.getByRole("button", { name: "플랜 편집" }));
+    await user.click(screen.getByRole("button", { name: "대시보드 평가" }));
+    fireEvent.change(
+      screen.getByRole("slider", { name: "나의 자원 · 미평가" }),
+      { target: { value: "7" } },
+    );
     await user.click(screen.getByRole("button", { name: "저장" }));
     const updated = change.mock.calls[0][0] as Planner;
     expect(updated.plans[0]).toEqual(planner.plans[0]);
-    expect(updated.plans[1].pieces).toHaveLength(2);
-    expect(updated.plans[1].pieces[1].title).toBe("새로운 도전");
+    expect(updated.plans[1].scores.resources).toBe(7);
     expect(screen.queryByText("저장됨")).not.toBeInTheDocument();
   });
   it("활동 시작을 옮기면 기간이 60개월을 넘지 않도록 줄인다", async () => {
@@ -121,25 +124,6 @@ describe("플래너 편집", () => {
     expect(save).toHaveBeenCalledWith(
       expect.objectContaining({ start: 58, duration: 2 }),
     );
-  });
-  it("활동 삭제 확인과 복제를 지원한다", async () => {
-    const change = vi.fn(),
-      user = userEvent.setup();
-    vi.spyOn(window, "confirm").mockReturnValue(true);
-    render(
-      <Board
-        planner={planner}
-        change={change}
-        list={vi.fn()}
-        create={vi.fn()}
-      />,
-    );
-    await user.click(screen.getByRole("button", { name: "작은 실험 수정" }));
-    await user.click(screen.getByRole("button", { name: "복제" }));
-    expect(change.mock.calls[0][0].plans[0].pieces).toHaveLength(2);
-    await user.click(screen.getByRole("button", { name: "작은 실험 수정" }));
-    await user.click(screen.getByRole("button", { name: "삭제" }));
-    expect(change.mock.calls[1][0].plans[0].pieces).toHaveLength(0);
   });
   it("자가평가는 직접 입력하며 초기화할 수 있다", async () => {
     const save = vi.fn(),

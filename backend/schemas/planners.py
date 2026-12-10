@@ -53,6 +53,7 @@ class StrokeAnchor(StrictModel):
 
 
 class PlanInk(StrictModel):
+    layout: Literal[1, 2] | None = None
     strokes: list[InkStroke] = Field(default_factory=list, max_length=500)
     erased_draft: list[DraftErase] = Field(default_factory=list, max_length=500)
     anchors: list[StrokeAnchor | None] | None = Field(default=None, max_length=500)

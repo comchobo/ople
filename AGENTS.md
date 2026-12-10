@@ -4,6 +4,7 @@
 - Always perform development, testing, and debugging inside the `compose.dev.yaml` environment.
 - Optimize Docker images and Compose environments for image size and build time, and do not leave unnecessary layers.
 - Write every commit and PR title in clear, concise Korean. Never use any prefix.
+- Do not commit visual assets that the product does not use directly, such as screenshots and wireframes.
 - Never force-push (`git push --force`, `--force-with-lease`) to any branch.
 - When implementing code, add meaningful unit, component, and integration tests that verify behavior, including external API interactions.
 - Do not write tests with trivial assertions or tests that merely mirror the implementation.
