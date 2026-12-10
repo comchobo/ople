@@ -150,16 +150,16 @@ export function Timeline({
       }}
     >
       <div id="timeline-track" ref={track}>
-        <div className="relative grid h-[38px] grid-cols-5 border-b border-rule bg-paper text-sm text-muted-ink max-[360px]:text-xs">
+        <div className="relative grid h-[38px] grid-cols-5 border-b border-rule bg-paper text-sm text-muted-ink">
           {[0, 1, 2, 3, 4].map((year) => (
             <span
-              className="border-l border-rule px-1 py-2 first:border-l-0 sm:px-2"
+              className="border-l border-rule px-2 py-2 first:border-l-0"
               key={year}
             >
               {year}년
             </span>
           ))}
-          <span className="absolute right-1 top-2 sm:right-2">5년</span>
+          <span className="absolute right-2 top-2">5년</span>
         </div>
         {pieces.map((original) => {
           const piece = preview?.id === original.id ? preview : original;

@@ -38,7 +38,7 @@ export function Recorder({
   const canSubmit = !busy && state === "paused" && seconds >= 1 && !oversized;
   const resetButton = useRef<HTMLButtonElement>(null);
   return (
-    <aside className="sheet p-4 text-center sm:p-6">
+    <aside className="sheet p-6 text-center">
       <div
         className="flex items-center justify-center gap-2 text-sm"
         role="status"

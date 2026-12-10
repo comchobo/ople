@@ -3,6 +3,7 @@
 @import "tailwindcss";
 
 @theme {
+  --breakpoint-*: initial;
   --color-paper: #faf4ea;
   --color-sheet: #fffdf8;
   --color-ink: #2f2421;
@@ -21,7 +22,7 @@
 
 @layer base {
   body {
-    @apply bg-paper font-sans text-base text-ink break-keep;
+    @apply mx-auto w-full bg-paper font-sans text-base text-ink break-keep portrait:max-w-[820px] landscape:max-w-[1180px];
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
@@ -39,7 +40,7 @@
 
 @layer components {
   .page-wrap {
-    @apply mx-auto w-full max-w-[82rem] px-6 py-8 sm:py-12;
+    @apply mx-auto w-full px-6 py-8;
   }
   .page-title {
     @apply font-hand text-[2.75rem] leading-[1.15] font-bold text-balance wrap-anywhere;
