@@ -1,6 +1,6 @@
 from fastapi import HTTPException
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from models.recordings import InterviewQuestion
 from models.users import User
@@ -9,16 +9,17 @@ from services.external.llm import llm_json
 from services.interview.validation import validate_recordings
 
 
-def next_question(db: Session, user: User, interview: Interview) -> Question:
+async def next_question(db: AsyncSession, user: User, interview: Interview) -> Question:
     index = len(interview.answers)
     if index >= 10:
         raise HTTPException(400, "인터뷰가 완료되었습니다.")
-    validate_recordings(db, user, interview)
+    await validate_recordings(db, user, interview)
     key = (user.id, interview.interview_id, index)
-    stored = db.get(InterviewQuestion, key)
+    stored = await db.get(InterviewQuestion, key)
     if stored:
         return Question(question=stored.text)
-    result = llm_json(
+    await db.commit()  # Don't hold a connection during generation.
+    result = await llm_json(
         Question,
         (
             f"총 10문항 중 {index + 1}번째 질문 하나를 생성하세요. "
@@ -37,10 +38,10 @@ def next_question(db: Session, user: User, interview: Interview) -> Question:
         )
     )
     try:
-        db.commit()
+        await db.commit()
     except IntegrityError:
-        db.rollback()
-        stored = db.get(InterviewQuestion, key)
+        await db.rollback()
+        stored = await db.get(InterviewQuestion, key)
         if stored:
             return Question(question=stored.text)
         raise

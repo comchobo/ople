@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -61,38 +61,42 @@ def test_generated_drafts_require_six_words_distinct_questions_and_timeline(plan
         plan[key] = value
 
 
-def test_ownership_is_enforced(db, plans_data):
+@pytest.mark.anyio
+async def test_ownership_is_enforced(db, plans_data):
     user = User(email="one@example.com", name="one")
     db.add(user)
-    db.commit()
+    await db.commit()
     planner = Planner(user_id=user.id, name="계획", plans=plans_data["plans"])
     db.add(planner)
-    db.commit()
-    assert owned(db, Planner, planner.id, user.id).id == planner.id
+    await db.commit()
+    assert (await owned(db, Planner, planner.id, user.id)).id == planner.id
     with pytest.raises(HTTPException) as denied:
-        owned(db, Planner, planner.id, "other")
+        await owned(db, Planner, planner.id, "other")
     assert denied.value.status_code == 404
 
 
-def test_generation_failure_retry_and_idempotent_completion(db, database, monkeypatch, plans_data):
+@pytest.mark.anyio
+async def test_generation_failure_retry_and_idempotent_completion(
+    db, database, monkeypatch, plans_data
+):
     user = User(email="one@example.com", name="one")
     db.add(user)
-    db.commit()
+    await db.commit()
     job = Generation(user_id=user.id, payload={"summary": "나의 이야기"})
     db.add(job)
-    db.commit()
+    await db.commit()
     monkeypatch.setattr(generations, "engine", database)
-    generator = Mock(
+    generator = AsyncMock(
         side_effect=[RuntimeError("provider failure"), Plans.model_validate(plans_data)]
     )
     monkeypatch.setattr(generations, "generate_plans", generator)
-    failed = generations.run_generation(job.id, user.id)
+    failed = await generations.run_generation(job.id, user.id)
     assert failed.status == "failed"
-    done = generations.run_generation(job.id, user.id)
+    done = await generations.run_generation(job.id, user.id)
     assert done.status == "completed" and done.planner_id
-    again = generations.run_generation(job.id, user.id)
+    again = await generations.run_generation(job.id, user.id)
     assert again.planner_id == done.planner_id
     assert generator.call_count == 2
-    assert len(db.exec(select(Planner)).all()) == 1
+    assert len((await db.exec(select(Planner))).all()) == 1
     with pytest.raises(HTTPException):
-        generations.run_generation(job.id, "other")
+        await generations.run_generation(job.id, "other")

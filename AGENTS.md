@@ -19,6 +19,8 @@
 ## Backend
 
 - Keep `utils/` domain-agnostic.
+- Keep API handlers, dependencies, and background jobs non-blocking end to end. Use native async database and network clients and await their I/O.
+- Never run blocking I/O or expensive CPU work on the event loop. If a synchronous dependency is unavoidable, isolate it in a bounded worker pool.
 
 ## Frontend
 

@@ -6,7 +6,7 @@ from uuid import uuid4
 from sqlalchemy import inspect, text
 from sqlmodel import Session, create_engine, select
 
-from db import engine
+from db import engine as async_engine
 from models.auth import LoginSession, OAuthAttempt, Signup
 from models.generations import Generation
 from models.planners import Planner
@@ -16,6 +16,7 @@ from utils.clock import now
 
 
 def test_migrated_postgres_supports_all_split_models_and_foreign_keys(plans_data):
+    engine = create_engine(async_engine.url)
     schema = "test_" + uuid4().hex
     with engine.begin() as connection:
         connection.execute(text(f'CREATE SCHEMA "{schema}"'))
@@ -116,3 +117,4 @@ def test_migrated_postgres_supports_all_split_models_and_foreign_keys(plans_data
         migrated.dispose()
         with engine.begin() as connection:
             connection.execute(text(f'DROP SCHEMA "{schema}" CASCADE'))
+        engine.dispose()

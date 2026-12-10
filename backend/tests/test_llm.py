@@ -12,19 +12,20 @@ from services.external.exceptions import ProviderError
 def ollama(monkeypatch):
     monkeypatch.setenv("OLLAMA_API_KEY", "test-key")
     monkeypatch.setenv("OLLAMA_MODEL", "test-model")
-    client = httpx.Client
+    client = httpx.AsyncClient
 
     def connect(handler):
         monkeypatch.setattr(
             llm.httpx,
-            "Client",
+            "AsyncClient",
             lambda **kwargs: client(transport=httpx.MockTransport(handler), **kwargs),
         )
 
     return connect
 
 
-def test_llm_repairs_invalid_json_and_schema_and_accepts_fenced_response(ollama):
+@pytest.mark.anyio
+async def test_llm_repairs_invalid_json_and_schema_and_accepts_fenced_response(ollama):
     contents = iter(["invalid", '{"question":""}', '```json\n{"question":"원하는 삶은?"}\n```'])
     requests = []
 
@@ -34,7 +35,7 @@ def test_llm_repairs_invalid_json_and_schema_and_accepts_fenced_response(ollama)
 
     ollama(handle)
     context = {"answers": [{"answer": "이전 답변"}]}
-    value = llm.llm_json(Question, "질문 하나", context)
+    value = await llm.llm_json(Question, "질문 하나", context)
     assert value.question == "원하는 삶은?"
     assert len(requests) == 3
     for index, (request, payload) in enumerate(requests):
@@ -49,7 +50,8 @@ def test_llm_repairs_invalid_json_and_schema_and_accepts_fenced_response(ollama)
     assert requests[2][1]["messages"][4] == {"role": "assistant", "content": '{"question":""}'}
 
 
-def test_llm_stops_after_two_repairs(ollama):
+@pytest.mark.anyio
+async def test_llm_stops_after_two_repairs(ollama):
     requests = []
 
     def handle(request):
@@ -58,12 +60,13 @@ def test_llm_stops_after_two_repairs(ollama):
 
     ollama(handle)
     with pytest.raises(ProviderError, match="AI 응답 형식이 올바르지 않습니다"):
-        llm.llm_json(Question, "질문", {})
+        await llm.llm_json(Question, "질문", {})
     assert len(requests) == 3
 
 
+@pytest.mark.anyio
 @pytest.mark.parametrize("failure", ["http", "timeout", "missing-message", "invalid-json"])
-def test_llm_translates_transport_and_response_errors_without_retrying(ollama, failure):
+async def test_llm_translates_transport_and_response_errors_without_retrying(ollama, failure):
     requests = []
 
     def handle(request):
@@ -78,5 +81,5 @@ def test_llm_translates_transport_and_response_errors_without_retrying(ollama, f
 
     ollama(handle)
     with pytest.raises(ProviderError, match="AI 서비스에 연결할 수 없습니다"):
-        llm.llm_json(Question, "질문", {})
+        await llm.llm_json(Question, "질문", {})
     assert len(requests) == 1

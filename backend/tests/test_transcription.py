@@ -8,8 +8,9 @@ from services.external import transcription
 from services.external.exceptions import ProviderError
 
 
+@pytest.mark.anyio
 @pytest.mark.parametrize("model", ["@cf/openai/whisper-large-v3-turbo", "@cf/openai/whisper"])
-def test_stt_sends_expected_audio_representation_and_strips_text(monkeypatch, model):
+async def test_stt_sends_expected_audio_representation_and_strips_text(monkeypatch, model):
     monkeypatch.setenv("CLOUDFLARE_STT_MODEL", model)
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
@@ -19,13 +20,13 @@ def test_stt_sends_expected_audio_representation_and_strips_text(monkeypatch, mo
         requests.append(request)
         return httpx.Response(200, json={"success": True, "result": {"text": " 응답 "}})
 
-    client = httpx.Client
+    client = httpx.AsyncClient
     monkeypatch.setattr(
         transcription.httpx,
-        "Client",
+        "AsyncClient",
         lambda **kwargs: client(transport=httpx.MockTransport(handle), **kwargs),
     )
-    assert transcription.transcribe(b"audio", "audio/mp4") == "응답"
+    assert await transcription.transcribe(b"audio", "audio/mp4") == "응답"
     (request,) = requests
     assert (
         str(request.url) == f"https://api.cloudflare.com/client/v4/accounts/account/ai/run/{model}"
@@ -41,8 +42,9 @@ def test_stt_sends_expected_audio_representation_and_strips_text(monkeypatch, mo
         assert request.content == b"audio" and request.headers["Content-Type"] == "audio/mp4"
 
 
+@pytest.mark.anyio
 @pytest.mark.parametrize("failure", ["http", "timeout", "empty", "invalid-json"])
-def test_stt_translates_remote_failures_to_provider_errors(monkeypatch, failure):
+async def test_stt_translates_remote_failures_to_provider_errors(monkeypatch, failure):
     monkeypatch.setenv("CLOUDFLARE_STT_MODEL", "whisper")
     monkeypatch.setenv("CLOUDFLARE_ACCOUNT_ID", "account")
     monkeypatch.setenv("CLOUDFLARE_API_TOKEN", "token")
@@ -56,14 +58,14 @@ def test_stt_translates_remote_failures_to_provider_errors(monkeypatch, failure)
             return httpx.Response(200, content=b"invalid")
         return httpx.Response(200, json={"success": True, "result": {"text": " "}})
 
-    client = httpx.Client
+    client = httpx.AsyncClient
     monkeypatch.setattr(
         transcription.httpx,
-        "Client",
+        "AsyncClient",
         lambda **kwargs: client(transport=httpx.MockTransport(handle), **kwargs),
     )
     with pytest.raises(ProviderError) as error:
-        transcription.transcribe(b"audio", "audio/webm")
+        await transcription.transcribe(b"audio", "audio/webm")
     assert str(error.value) == (
         "음성을 인식하지 못했습니다. 다시 녹음해주세요."
         if failure == "empty"

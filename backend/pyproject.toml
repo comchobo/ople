@@ -5,11 +5,13 @@ description = "Ople life design journal API"
 requires-python = ">=3.13"
 dependencies = [
     "fastapi>=0.115,<1",
+    "anyio>=4,<5",
     "pydantic>=2.11,<3",
     "uvicorn>=0.34,<1",
     "httpx2>=2,<3",
     "psycopg[binary]>=3.2,<4",
     "sqlmodel>=0.0.24",
+    "sqlalchemy[asyncio]>=2,<3",
     "alembic>=1.15,<2",
     "argon2-cffi>=23,<26",
     "boto3>=1.37,<2",
@@ -21,6 +23,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "aiosqlite>=0.21,<1",
     "import-linter>=2.15",
     "pytest>=8.3,<10",
     "ruff>=0.11,<1",
