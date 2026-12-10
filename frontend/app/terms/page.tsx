@@ -8,7 +8,7 @@ export default function TermsPage() {
   return (
     <main className="page-wrap">
       <article className="document sheet p-10">
-        <h1 className="page-title">서비스 약관</h1>
+        <h1 className="page-title font-sans">서비스 약관</h1>
         <p className="mt-2 text-muted-ink">시행일: 2026년 11월 19일</p>
         <p>
           이 약관은 Ople 운영자(이하 “운영자”)가 제공하는 서비스의 이용 조건과
