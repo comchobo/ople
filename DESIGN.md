@@ -7,7 +7,7 @@ colors:
   onPrimary: "#FFFFFF"
   primaryHover: "#763022"
   paper: "#FAF4EA"
-  desk: "#D6C8B9"
+  desk: "#EEE7DD"
   sheet: "#FFFDF8"
   ink: "#2F2421"
   mutedInk: "#6D5A52"
