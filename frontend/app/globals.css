@@ -17,6 +17,7 @@
 @theme {
   --breakpoint-*: initial;
   --color-paper: #faf4ea;
+  --color-desk: #d6c8b9;
   --color-sheet: #fffdf8;
   --color-ink: #2f2421;
   --color-muted-ink: #6d5a52;
@@ -33,6 +34,9 @@
 }
 
 @layer base {
+  html {
+    @apply bg-desk;
+  }
   body {
     @apply mx-auto w-full bg-paper font-sans text-base text-ink break-keep portrait:max-w-[820px] landscape:max-w-[1180px];
   }

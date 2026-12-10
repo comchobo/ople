@@ -7,6 +7,7 @@ colors:
   onPrimary: "#FFFFFF"
   primaryHover: "#763022"
   paper: "#FAF4EA"
+  desk: "#D6C8B9"
   sheet: "#FFFDF8"
   ink: "#2F2421"
   mutedInk: "#6D5A52"
@@ -74,7 +75,7 @@ Ople은 지금을 출발점으로 앞으로 5년 동안 살아볼 세 가지 삶
 
 ## Colors
 
-- `paper`는 화면 바탕, `sheet`는 플랜과 입력 영역의 바탕으로 사용한다.
+- `desk`는 최대 폭을 넘는 작업면 바깥 여백에만 사용한다. `paper`는 앱 화면 바탕, `sheet`는 플랜과 입력 영역의 바탕으로 사용한다.
 - `ink`는 제목·본문, `mutedInk`는 보조 설명으로 사용한다. `apricot` 위에
   글자가 필요하면 `ink`를 사용한다.
 - `primary`와 `onPrimary`는 해당 화면의 주 동작에 사용한다. 호버 시에는
