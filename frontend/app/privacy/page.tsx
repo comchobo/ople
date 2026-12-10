@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <main className="page-wrap">
       <article className="document sheet p-10">
-        <h1 className="page-title">개인정보처리방침</h1>
+        <h1 className="page-title font-sans">개인정보처리방침</h1>
         <p className="mt-2 text-muted-ink">시행일: 2026년 11월 19일</p>
         <p>
           Ople 운영자(이하 “운영자”)는 오디세이 플래너 서비스 제공을 위해 아래와
