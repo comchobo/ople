@@ -84,10 +84,10 @@ def google_start(db: DB):
 
 @router.get("/google/callback")
 def google_callback(request: Request, db: DB):
-    nonce, verifier = google.consume_attempt(
-        db, request.query_params.get("state", ""), request.cookies.get("ople_oauth", "")
-    )
     try:
+        nonce, verifier = google.consume_attempt(
+            db, request.query_params.get("state", ""), request.cookies.get("ople_oauth", "")
+        )
         user = google.authenticate(db, request.query_params.get("code", ""), nonce, verifier)
         response = RedirectResponse(origin())
         login_cookie(response, sessions.create_session(db, user))
