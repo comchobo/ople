@@ -10,7 +10,7 @@ export function InterviewScreen() {
   const move = useAppNavigation();
   const [error, setError] = useState("");
   return (
-    <main className="page-wrap">
+    <main className="voice-page bg-white">
       {loading ? (
         <p>불러오는 중…</p>
       ) : (

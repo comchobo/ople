@@ -53,6 +53,8 @@ describe("음성 인터뷰", () => {
     vi.unstubAllGlobals();
   });
   it("질문 생성 실패 시 같은 인터뷰로 재시도한다", async () => {
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
     const fetcher = vi
       .spyOn(globalThis, "fetch")
       .mockResolvedValueOnce(
@@ -68,9 +70,8 @@ describe("음성 인터뷰", () => {
       "잠시 후 다시 시도",
     );
     await user.click(screen.getByRole("button", { name: "다시 시도" }));
-    expect(
-      await screen.findByRole("heading", { name: "어떤 삶을 원하나요?" }),
-    ).toBeVisible();
+    expect(await screen.findByText("질문 음성 준비 중")).toBeVisible();
+    expect(screen.queryByText("어떤 삶을 원하나요?")).toBeNull();
     expect(JSON.parse(String(fetcher.mock.calls[0][1]?.body))).toEqual(
       JSON.parse(String(fetcher.mock.calls[1][1]?.body)),
     );
@@ -195,5 +196,26 @@ describe("음성 인터뷰", () => {
     fireEvent.click(dialog.getByRole("button", { name: "다시 녹음" }));
     expect(screen.getByRole("button", { name: "녹음 시작" })).toBeEnabled();
     expect(submit).not.toHaveBeenCalled();
+  });
+  it("3분 답변 제출에 실패해도 같은 문항을 다시 녹음한다", async () => {
+    const { submit } = setupMicrophone();
+    submit.mockRejectedValueOnce(new Error("음성 인식 실패"));
+    render(<Recorder submit={submit} busy={false} />);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "녹음 시작" })),
+    );
+    act(() => vi.advanceTimersByTime(180000));
+    await act(async () =>
+      fireEvent.click(
+        within(screen.getByRole("dialog")).getByRole("button", {
+          name: "답변 제출",
+        }),
+      ),
+    );
+    expect(screen.getByRole("alert")).toHaveTextContent("음성 인식 실패");
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "녹음 시작" })),
+    );
+    expect(screen.getByText("답변 녹음 중")).toBeVisible();
   });
 });

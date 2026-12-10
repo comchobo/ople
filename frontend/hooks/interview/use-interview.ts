@@ -84,6 +84,7 @@ export function useInterview(generated: (job: Job) => void) {
     }
   }
   return {
+    interviewId,
     answers,
     question,
     phase,

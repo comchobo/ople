@@ -118,6 +118,7 @@ export function useRecorder(
   function send() {
     const value = recorder.current;
     if (!value || value.state === "inactive") return;
+    setState("paused");
     value.onstop = () => {
       stopMedia(stream.current);
       const blob = new Blob(chunks.current, { type: value.mimeType });
@@ -133,6 +134,8 @@ export function useRecorder(
       ).catch((cause) => {
         if (mounted.current) {
           setError((cause as Error).message);
+          secondsRef.current = 0;
+          setSeconds(0);
           setState("idle");
         }
       });

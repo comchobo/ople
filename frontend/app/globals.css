@@ -2,6 +2,18 @@
 @import url("https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Dodum&display=swap");
 @import "tailwindcss";
 
+@layer components {
+  #app:has(> .voice-page) > :is(header, footer) {
+    @apply hidden;
+  }
+  .voice-key {
+    @apply inline-flex size-12 items-center justify-center rounded-full bg-slate-100 transition-colors hover:bg-slate-200 disabled:opacity-50 motion-reduce:transition-none;
+  }
+  .voice-dock {
+    @apply absolute inset-x-0 bottom-[max(2rem,env(safe-area-inset-bottom))] flex justify-center gap-6;
+  }
+}
+
 @theme {
   --breakpoint-*: initial;
   --color-paper: #faf4ea;
