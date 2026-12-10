@@ -1,8 +1,8 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Piece, Plan } from "@/api/core";
-import { paintPaper } from "./plan-paper";
 import { useTimelineExport } from "./use-timeline-export";
+import { paintPaper } from "./worksheet-paper";
 
 const piece: Piece = {
   id: "p",
@@ -68,7 +68,7 @@ function canvasContext() {
   return { ...context, composites };
 }
 
-it("이전 필기의 밑줄과 지운 자국은 저장 당시 활동의 좌표에서 다시 열린다", () => {
+it("워크시트 좌표가 아닌 획과 지우개 기록은 내보내지 않는다", () => {
   const ctx = canvasContext();
   const old = {
     ...plan,
@@ -84,12 +84,12 @@ it("이전 필기의 밑줄과 지운 자국은 저장 당시 활동의 좌표�
   };
   paintPaper(document.createElement("canvas"), old);
   expect(ctx.fillText).toHaveBeenCalledWith(
-    piece.title,
-    56,
+    "대시보드",
+    expect.any(Number),
     expect.any(Number),
   );
-  expect(ctx.arc).toHaveBeenCalledWith(60, 400, 2.25, 0, 2 * Math.PI);
-  expect(ctx.arc).toHaveBeenCalledWith(60, 8, 12, 0, 2 * Math.PI);
+  expect(ctx.arc).not.toHaveBeenCalledWith(60, 400, 2.25, 0, 2 * Math.PI);
+  expect(ctx.translate).not.toHaveBeenCalled();
 });
 
 it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤 URL을 해제한다", async () => {

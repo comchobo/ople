@@ -8,7 +8,7 @@ from db import engine
 from models.generations import Generation
 from models.planners import Planner
 from models.users import User
-from schemas.planners import KINDS, Plans
+from schemas.planners import KINDS, DraftPlans
 from services.auth.passwords import check_password, hasher
 from utils.clock import now
 
@@ -32,7 +32,7 @@ PLANNER_SPECS = (
         "5년 후의 나",
         (
             (
-                "지금의 일을 더 깊게",
+                "동료와 배우며 지금의 일을 깊게 이어간다",
                 "현재의 전문성을 확장하면서도 창작과 휴식을 함께 챙기는 계획입니다.",
                 (
                     ("전문성 심화", "work", 0, 12),
@@ -43,24 +43,24 @@ PLANNER_SPECS = (
                 {"resources": 8, "appeal": 7, "confidence": 8, "coherence": 9},
             ),
             (
-                "옆길을 걸어보기",
+                "작은 의뢰를 맡으며 새로운 분야를 탐색한다",
                 "지금의 길을 잠시 내려놓고 다른 분야를 작게 실험하는 계획입니다.",
                 (
                     ("새 분야 탐색", "creative", 0, 9),
                     ("작은 의뢰", "work", 9, 12),
                     ("새로운 관계", "relation", 21, 15),
-                    ("비우는 시간", "rest", 36, 12),
+                    ("비우는 시간", "rest", 36, 24),
                 ),
                 {"resources": 6, "appeal": 9, "confidence": 5, "coherence": 7},
             ),
             (
-                "원하는 하루에서 출발하기",
+                "원하는 하루에서 출발해 일의 형태를 바꾼다",
                 "바라는 일상의 리듬을 먼저 만들고 그 위에 일과 관계를 쌓는 계획입니다.",
                 (
                     ("아침 루틴", "rest", 0, 12),
                     ("좋아하는 일", "creative", 12, 18),
                     ("관계의 재정리", "relation", 18, 18),
-                    ("일의 형태 바꾸기", "work", 30, 24),
+                    ("일의 형태 바꾸기", "work", 30, 30),
                 ),
                 {"resources": 7, "appeal": 10, "confidence": 7, "coherence": 9},
             ),
@@ -70,35 +70,35 @@ PLANNER_SPECS = (
         "다른 가능성 탐색",
         (
             (
-                "익숙한 길을 확장하기",
+                "함께 일하며 쌓은 경험을 다르게 연결한다",
                 "지금까지 쌓은 경험을 다른 방식으로 연결해보는 계획입니다.",
                 (
                     ("경험 정리", "creative", 0, 12),
                     ("협업 실험", "relation", 6, 18),
                     ("새로운 수입원", "work", 18, 24),
-                    ("충전의 시간", "rest", 42, 12),
+                    ("충전의 시간", "rest", 42, 18),
                 ),
                 {"resources": 8, "appeal": 7, "confidence": 8, "coherence": 8},
             ),
             (
-                "새로운 분야 실험하기",
+                "작은 프로젝트로 새로운 분야의 가능성을 살핀다",
                 "관심 있던 분야를 작은 프로젝트로 시작하고 반응을 살피는 계획입니다.",
                 (
                     ("기초 배우기", "creative", 0, 12),
                     ("첫 프로젝트", "work", 12, 15),
                     ("커뮤니티 참여", "relation", 18, 15),
-                    ("속도 조절", "rest", 30, 12),
+                    ("속도 조절", "rest", 30, 30),
                 ),
                 {"resources": 5, "appeal": 9, "confidence": 5, "coherence": 7},
             ),
             (
-                "삶의 균형 다시 맞추기",
+                "관계와 휴식을 중심으로 일의 비중을 줄인다",
                 "일의 비중을 줄이고 관계와 휴식을 중심으로 생활을 재구성하는 계획입니다.",
                 (
                     ("일의 범위 줄이기", "work", 0, 12),
                     ("가까운 사람과 시간", "relation", 0, 24),
                     ("몸을 돌보는 습관", "rest", 12, 24),
-                    ("취미 깊이 만들기", "creative", 24, 18),
+                    ("취미 깊이 만들기", "creative", 24, 36),
                 ),
                 {"resources": 6, "appeal": 10, "confidence": 7, "coherence": 10},
             ),
@@ -108,29 +108,29 @@ PLANNER_SPECS = (
         "지금 다시 그리는 삶",
         (
             (
-                "작게 시작하는 변화",
+                "하루를 기록하며 작은 변화를 꾸준히 쌓는다",
                 "큰 결심보다 매일 지킬 수 있는 작은 변화부터 만드는 계획입니다.",
                 (
                     ("하루 기록", "creative", 0, 9),
                     ("건강 루틴", "rest", 0, 18),
                     ("주변 사람 돕기", "relation", 9, 15),
-                    ("업무 방식 개선", "work", 18, 18),
+                    ("업무 방식 개선", "work", 18, 42),
                 ),
                 {"resources": 8, "appeal": 8, "confidence": 9, "coherence": 8},
             ),
             (
-                "다른 도시에서 살아보기",
+                "다른 도시에서 일하며 새로운 이웃을 만난다",
                 "생활 반경을 바꾸며 새로운 환경에서 일과 관계를 시험하는 계획입니다.",
                 (
                     ("도시 탐색", "creative", 0, 6),
                     ("원격 근무 적응", "work", 6, 12),
                     ("현지 관계 만들기", "relation", 12, 18),
-                    ("정착과 회복", "rest", 24, 18),
+                    ("정착과 회복", "rest", 24, 36),
                 ),
                 {"resources": 4, "appeal": 10, "confidence": 4, "coherence": 6},
             ),
             (
-                "관계와 휴식을 중심에 두기",
+                "가족과 보내는 시간으로 하루의 중심을 잡는다",
                 "성과보다 관계와 회복을 우선하는 생활을 5년 동안 쌓아가는 계획입니다.",
                 (
                     ("가족과의 시간", "relation", 0, 24),
@@ -167,6 +167,10 @@ def build_plans(prefix: str, specs) -> list[dict]:
                 "title": title,
                 "description": description,
                 "scores": scores,
+                "questions": [
+                    f"{pieces[0][0]}에 필요한 시간을 어떻게 마련할까?",
+                    f"{pieces[-1][0]}을 이어가려면 어떤 도움이 필요할까?",
+                ],
                 "pieces": [
                     {
                         "id": f"{prefix}-{plan_index}-{piece_index}",
@@ -180,7 +184,7 @@ def build_plans(prefix: str, specs) -> list[dict]:
                 ],
             }
         )
-    return Plans.model_validate({"plans": plans}).model_dump()["plans"]
+    return DraftPlans.model_validate({"plans": plans}).model_dump()["plans"]
 
 
 def ensure_dev_data(db: Session) -> tuple[int, int]:

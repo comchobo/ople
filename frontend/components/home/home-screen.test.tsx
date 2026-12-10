@@ -45,7 +45,11 @@ it("인증 확인 전에 예시를 열고 다른 플랜으로 전환한다", asy
     );
     expect(screen.getAllByRole("article")).toHaveLength(1);
     expect(
-      screen.getByRole("heading", { level: 3 }).textContent.trim().split(/\s+/),
+      screen
+        .getByRole("article")
+        .getAttribute("aria-label")
+        ?.trim()
+        .split(/\s+/),
     ).toHaveLength(6);
   }
 });

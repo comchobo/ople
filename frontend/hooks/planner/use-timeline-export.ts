@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import type { Plan } from "@/api/core";
-import { loadPaperFonts, paintPaper } from "./plan-paper";
+import { loadPaperFonts, paintPaper } from "./worksheet-paper";
 
 export function useTimelineExport() {
   const [exporting, setExporting] = useState(false);

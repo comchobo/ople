@@ -153,6 +153,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     y: number;
     font: string;
     draft: boolean;
+    block: string;
   };
   const lines: Line[] = [];
   const blocks: PaperBlock[] = [];
@@ -177,7 +178,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     const top = y;
     context.font = font;
     for (const line of wrap(context, value, width)) {
-      lines.push({ text: line, x, y, font, draft: erasable });
+      lines.push({ text: line, x, y, font, draft: erasable, block });
       y += spacing;
     }
     if (block)
@@ -260,7 +261,8 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     text(ratingValue(key, plan.scores[key]), label, { x: 24 + i * 83 });
   }
   // Keep the original gauge/ink coordinates. Put scale keys below the values.
-  const strokes = resolveStrokes(plan.ink, blocks);
+  const ink = plan.ink?.layout === 2 ? plan.ink : null;
+  const strokes = resolveStrokes(ink, blocks);
   y += 8;
   for (const key of ["appeal", "confidence"] as const) {
     text(`${ratingLabels[key]}: ${scales[key].join(" ↔ ")}`, label, {
@@ -297,7 +299,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
   paintLines(true);
   context.globalCompositeOperation = "destination-out";
   const bounds = new Map(blocks.map((block) => [block.id, block]));
-  for (const erase of plan.ink?.erased_draft ?? []) {
+  for (const erase of ink?.erased_draft ?? []) {
     const block = bounds.get(erase.block);
     if (!block?.erasable) continue;
     context.save();
@@ -346,5 +348,15 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
   context.fillStyle = "#FFFDF8";
   context.fillRect(0, 0, paperWidth, height);
   context.globalCompositeOperation = "source-over";
-  return { blocks, height };
+  return {
+    blocks,
+    height,
+    describe() {
+      const erased = new Set(ink?.erased_draft.map((item) => item.block));
+      return lines
+        .filter((line) => !line.draft || !erased.has(line.block))
+        .map((line) => line.text)
+        .join(" ");
+    },
+  };
 }
