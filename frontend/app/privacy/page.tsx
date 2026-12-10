@@ -7,7 +7,7 @@ export const metadata: Metadata = {
 export default function PrivacyPage() {
   return (
     <main className="page-wrap">
-      <article className="document sheet p-6 sm:p-10">
+      <article className="document sheet p-10">
         <h1 className="page-title">개인정보처리방침</h1>
         <p className="mt-2 text-muted-ink">시행일: 2026년 11월 19일</p>
         <p>

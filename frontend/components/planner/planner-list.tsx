@@ -23,10 +23,10 @@ export function PlannerList({
   return (
     <>
       {planners.length ? (
-        <ul className="sheet divide-y divide-rule px-4 sm:px-6">
+        <ul className="sheet divide-y divide-rule px-6">
           {planners.map((planner) => (
             <li
-              className="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-2 py-4 sm:grid-cols-[auto_minmax(0,1fr)_auto] sm:items-center sm:gap-4"
+              className="grid grid-cols-[auto_minmax(0,1fr)_auto] items-center gap-4 py-4"
               key={planner.id}
             >
               <PlannerFavoriteButton planner={planner} save={setFavorite} />
@@ -45,7 +45,7 @@ export function PlannerList({
                   {formatDate(planner.created_at)}
                 </p>
               </div>
-              <div className="col-start-2 flex flex-wrap items-start gap-2 sm:col-start-3">
+              <div className="flex flex-wrap items-start gap-2">
                 <button
                   className="control"
                   type="button"
@@ -77,7 +77,7 @@ export function PlannerList({
           ))}
         </ul>
       ) : (
-        <div className="sheet grid justify-items-center gap-3 p-8 text-center sm:p-12">
+        <div className="sheet grid justify-items-center gap-3 p-12 text-center">
           <h2 className="plan-title">아직 플래너가 없어요</h2>
           <p className="max-w-[48ch] text-muted-ink">
             첫 번째 인터뷰로 나의 가능성을 탐색해보세요.

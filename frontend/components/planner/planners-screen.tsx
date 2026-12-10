@@ -54,7 +54,7 @@ export function PlannersScreen() {
   }
   return (
     <>
-      <main className="page-wrap max-w-[68rem]">
+      <main className="page-wrap">
         {authLoading || loading ? (
           <p>불러오는 중…</p>
         ) : (
