@@ -74,3 +74,51 @@ it("펜만 기록하고 하나의 지우개로 초안과 필기를 함께 지우
   fireEvent.click(screen.getByRole("button", { name: "다시 실행" }));
   expect(save).toHaveBeenLastCalledWith(erased);
 });
+
+it("지우개에서 굵기를 선택하면 해당 필압 배율로 다시 쓴다", async () => {
+  const save = vi.fn<(ink: PlanInk) => void>();
+  render(
+    <PlanCanvas
+      plan={{
+        kind: "플랜",
+        title: "새 길",
+        pieces: [],
+        description: "",
+        scores: {},
+      }}
+      save={save}
+    />,
+  );
+  const canvas = screen.getByLabelText("새 길 편집 캔버스");
+  Object.defineProperty(canvas, "setPointerCapture", { value: vi.fn() });
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+    width: 800,
+    left: 0,
+    top: 0,
+  } as DOMRect);
+  await waitFor(() =>
+    expect(paintPaper).toHaveBeenCalledWith(canvas, expect.anything()),
+  );
+  const eraser = screen.getByRole("button", { name: "지우개" });
+  const stroke = {
+    button: 0,
+    pointerType: "pen",
+    pointerId: 1,
+    clientX: 24,
+    clientY: 32,
+    pressure: 0.4,
+  };
+  for (const [label, pressure] of [
+    ["굵은 선", 0.6],
+    ["가는 선", 0.2],
+  ] as const) {
+    fireEvent.click(eraser);
+    fireEvent.click(screen.getByRole("button", { name: label }));
+    expect(eraser).toHaveAttribute("aria-pressed", "false");
+    fireEvent.pointerDown(canvas, stroke);
+    fireEvent.pointerUp(canvas, stroke);
+    expect(save.mock.lastCall?.[0].strokes.at(-1)).toEqual([
+      { x: 24, y: 32, pressure },
+    ]);
+  }
+});

@@ -14,6 +14,12 @@ import {
   sheetPaths,
 } from "@/hooks/planner/worksheet-paper";
 
+const penWidths = [
+  { label: "가는 선", weight: 0.5, strokeWidth: 1.6 },
+  { label: "기본 선", weight: 1, strokeWidth: 3.2 },
+  { label: "굵은 선", weight: 1.5, strokeWidth: 5.6 },
+];
+
 function near(p: InkPoint, a: InkPoint, b: InkPoint) {
   const dx = b.x - a.x,
     dy = b.y - a.y;
@@ -218,50 +224,73 @@ export function PlanCanvas({
   }
   return (
     <section aria-label="펜 편집">
-      <fieldset className="mb-3 flex flex-wrap items-center gap-2">
+      <fieldset className="mb-3 flex min-w-0 flex-wrap items-center gap-x-4 gap-y-2">
         <legend className="sr-only">편집 도구</legend>
-        <button
-          type="button"
-          className={`control size-11 p-0 ${erasing ? "control-primary" : ""}`}
-          aria-label="지우개"
-          title="지우개"
-          aria-pressed={erasing}
-          onClick={() => setErasing(!erasing)}
+        <fieldset
+          aria-label="필기 도구"
+          className="inline-flex items-center rounded-xl border border-rule bg-sheet p-1"
         >
-          <Eraser size={20} aria-hidden="true" />
-        </button>
-        <label className="flex min-h-11 items-center gap-2 text-sm">
-          펜 굵기
-          <select
-            className="control"
-            value={weight}
-            onChange={(e) => setWeight(Number(e.target.value))}
+          {penWidths.map((pen) => (
+            <button
+              key={pen.weight}
+              type="button"
+              className="ink-tool"
+              title={pen.label}
+              aria-label={pen.label}
+              aria-pressed={!erasing && weight === pen.weight}
+              onClick={() => {
+                setWeight(pen.weight);
+                setErasing(false);
+              }}
+            >
+              <svg
+                viewBox="0 0 24 24"
+                width="24"
+                height="24"
+                aria-hidden="true"
+              >
+                <path
+                  d="M3 15 Q7 15 11 12 T21 9"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeLinecap="round"
+                  strokeWidth={pen.strokeWidth}
+                />
+              </svg>
+            </button>
+          ))}
+          <button
+            type="button"
+            className="ink-tool"
+            aria-label="지우개"
+            title="지우개"
+            aria-pressed={erasing}
+            onClick={() => setErasing(!erasing)}
           >
-            <option value={0.5}>가는 선</option>
-            <option value={1}>기본</option>
-            <option value={1.5}>굵은 선</option>
-          </select>
-        </label>
-        <button
-          type="button"
-          className="control control-quiet size-11 p-0"
-          aria-label="되돌리기"
-          title="되돌리기"
-          disabled={!undo.length}
-          onClick={() => history(true)}
-        >
-          <Undo2 size={20} aria-hidden="true" />
-        </button>
-        <button
-          type="button"
-          className="control control-quiet size-11 p-0"
-          aria-label="다시 실행"
-          title="다시 실행"
-          disabled={!redo.length}
-          onClick={() => history(false)}
-        >
-          <Redo2 size={20} aria-hidden="true" />
-        </button>
+            <Eraser size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <span aria-hidden="true" className="mx-1 h-5 w-px shrink-0 bg-rule" />
+          <button
+            type="button"
+            className="ink-tool"
+            aria-label="되돌리기"
+            title="되돌리기"
+            disabled={!undo.length}
+            onClick={() => history(true)}
+          >
+            <Undo2 size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+          <button
+            type="button"
+            className="ink-tool"
+            aria-label="다시 실행"
+            title="다시 실행"
+            disabled={!redo.length}
+            onClick={() => history(false)}
+          >
+            <Redo2 size={21} strokeWidth={1.8} aria-hidden="true" />
+          </button>
+        </fieldset>
         <label className="ml-auto flex min-h-11 items-center gap-2 text-sm tabular-nums">
           확대 {zoom}%
           <input
