@@ -1,6 +1,5 @@
 import { act, renderHook } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
-import { isInterviewActive } from "@/hooks/use-app-navigation";
 import { useInterview } from "./use-interview";
 
 it("10개의 답변을 비공개 생성 작업으로 등록하고 실패 시 같은 작업 ID로 재시도한다", async () => {
@@ -34,13 +33,11 @@ it("10개의 답변을 비공개 생성 작업으로 등록하고 실패 시 같
   await act(async () => {
     await expect(submit()).rejects.toThrow("저장 실패");
   });
-  expect(isInterviewActive()).toBe(true);
   expect(generated).not.toHaveBeenCalled();
   await act(async () => submit());
   expect(generated).toHaveBeenCalledWith(
     expect.objectContaining({ status: "pending" }),
   );
-  expect(isInterviewActive()).toBe(false);
   const uploads = fetcher.mock.calls.filter(
     ([path]) => path === "/api/interview/recording",
   );

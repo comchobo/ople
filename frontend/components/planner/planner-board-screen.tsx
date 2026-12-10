@@ -33,8 +33,7 @@ export function PlannerBoardScreen({ plannerId }: { plannerId: string }) {
     await move(path);
   }
   useEffect(() => {
-    if (user && !loading && (error || !planner))
-      void move("/planners", true, true);
+    if (user && !loading && (error || !planner)) void move("/planners", true);
   }, [user, loading, error, planner, move]);
   return (
     <main className="page-wrap">

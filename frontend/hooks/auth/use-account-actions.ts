@@ -2,7 +2,7 @@
 
 import { useLayoutEffect, useRef, useState } from "react";
 import type { User } from "@/api/core";
-import { confirmLeave, useAppNavigation } from "@/hooks/use-app-navigation";
+import { useAppNavigation } from "@/hooks/use-app-navigation";
 import { useAuth } from "./use-auth";
 
 const googleInterviewKey = "ople:google-interview";
@@ -35,11 +35,10 @@ export function useAccountActions() {
       setAuth(true);
     }
     async function signOut() {
-      if (!confirmLeave()) return;
       try {
         await logout();
         setAccount(false);
-        await navigate("/", true, true);
+        await navigate("/", true);
       } catch (cause) {
         setError((cause as Error).message);
       }
@@ -61,7 +60,7 @@ export function useAccountActions() {
     if (loading || checkedGoogleReturn.current) return;
     checkedGoogleReturn.current = true;
     if (consumeGoogleInterview() && user && window.location.pathname === "/") {
-      void navigate("/planners/new", true, true);
+      void navigate("/planners/new", true);
     }
   }, [loading, user, navigate]);
 
@@ -88,7 +87,7 @@ export function useAccountActions() {
     loggedIn(value: User) {
       loggedIn(value);
       setAuth(false);
-      void navigate(startInterview ? "/planners/new" : "/", true, true);
+      void navigate(startInterview ? "/planners/new" : "/", true);
       setStartInterview(false);
     },
   };

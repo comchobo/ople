@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import type { Answer, Job } from "@/api/core";
 import { getQuestion, uploadRecording } from "@/api/interview";
-import { setInterviewActive } from "@/hooks/use-app-navigation";
 
 export function useInterview(generated: (job: Job) => void) {
   const [interviewId] = useState(() => crypto.randomUUID());
@@ -13,14 +12,9 @@ export function useInterview(generated: (job: Job) => void) {
   const [phase, setPhase] = useState<"prepare" | "interview" | "generating">(
     "prepare",
   );
-  const [submitted, setSubmitted] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const mounted = useRef(true);
-  useEffect(() => {
-    setInterviewActive(phase === "interview" && !submitted);
-    return () => setInterviewActive(false);
-  }, [phase, submitted]);
   useEffect(() => {
     mounted.current = true;
     return () => {
@@ -67,7 +61,6 @@ export function useInterview(generated: (job: Job) => void) {
           throw new Error(
             "플래너 생성 요청을 확인하지 못했어요. 다시 제출해 주세요.",
           );
-        setSubmitted(true);
         setPhase("generating");
         generated(result.job);
         return;
@@ -89,7 +82,6 @@ export function useInterview(generated: (job: Job) => void) {
     question,
     phase,
     busy,
-    submitted,
     error,
     submit,
     start: () => advance([]),

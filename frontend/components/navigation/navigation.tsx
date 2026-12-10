@@ -2,14 +2,12 @@
 
 import { useEffect } from "react";
 import { flushSaves, hasPendingSaves } from "@/api/planners";
-import { confirmLeave, isInterviewActive } from "@/hooks/use-app-navigation";
 
-// Index history entries so a cancelled Back/Forward can restore its position
-// before Next unmounts the interview. Preserve Next's own history metadata.
+// Index history entries so Back/Forward can flush pending saves before the
+// navigation proceeds. Preserve Next's own history metadata.
 export function Navigation() {
   useEffect(() => {
     let index = window.history.state?.opleIndex ?? 0;
-    let restoring = false;
     let replaying = false;
     const push = window.history.pushState.bind(window.history);
     const replace = window.history.replaceState.bind(window.history);
@@ -22,19 +20,9 @@ export function Navigation() {
     };
     function pop(event: PopStateEvent) {
       if (replaying) return;
-      if (restoring) {
-        restoring = false;
-        event.stopImmediatePropagation();
-        return;
-      }
       const next = event.state?.opleIndex;
       if (typeof next !== "number") return;
       event.stopImmediatePropagation();
-      if (!confirmLeave()) {
-        restoring = true;
-        window.history.go(index - next);
-        return;
-      }
       index = next;
       void flushSaves().then(() => {
         replaying = true;
@@ -45,7 +33,7 @@ export function Navigation() {
       });
     }
     function unload(event: BeforeUnloadEvent) {
-      if (!isInterviewActive() && !hasPendingSaves()) return;
+      if (!hasPendingSaves()) return;
       event.preventDefault();
       event.returnValue = "";
     }

@@ -1,8 +1,7 @@
 import { act, render, screen, waitFor, within } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
-import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { beforeEach, expect, it, vi } from "vitest";
 import { AuthProvider } from "@/hooks/auth/use-auth";
-import { setInterviewActive } from "@/hooks/use-app-navigation";
 import { SiteHeader } from "./site-header";
 
 const router = vi.hoisted(() => ({ push: vi.fn(), replace: vi.fn() }));
@@ -16,7 +15,6 @@ beforeEach(() => {
   router.replace.mockReset();
   window.history.replaceState({}, "", "/");
 });
-afterEach(() => setInterviewActive(false));
 
 function renderHeader() {
   return render(
@@ -58,19 +56,13 @@ it("인증 확인 중 로그인을 막고 이메일 로그인 후 계정 UI와 �
   );
 });
 
-it("계정의 플래너 이동 취소 시 모달을 유지하고 이동 완료 시 닫는다", async () => {
+it("계정에서 내 플래너를 열면 모달을 닫고 이동한다", async () => {
   vi.spyOn(globalThis, "fetch").mockResolvedValue(json(account));
   renderHeader();
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "계정" }));
   const dialog = within(screen.getByRole("dialog", { name: "내 계정" }));
   expect(dialog.getByText(account.email)).toBeInTheDocument();
-  setInterviewActive(true);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  await user.click(dialog.getByRole("button", { name: "내 플래너" }));
-  expect(router.push).not.toHaveBeenCalled();
-  expect(screen.getByRole("dialog")).toBeInTheDocument();
-  confirm.mockReturnValue(true);
   await user.click(dialog.getByRole("button", { name: "내 플래너" }));
   await waitFor(() =>
     expect(screen.queryByRole("dialog")).not.toBeInTheDocument(),
@@ -78,7 +70,7 @@ it("계정의 플래너 이동 취소 시 모달을 유지하고 이동 완료 �
   expect(router.push).toHaveBeenCalledWith("/planners");
 });
 
-it("로그아웃 취소와 API 오류 시 계정을 유지하고 성공하면 닫고 홈으로 이동한다", async () => {
+it("로그아웃 API 오류 시 계정을 유지하고 성공하면 닫고 홈으로 이동한다", async () => {
   const fetcher = vi
     .spyOn(globalThis, "fetch")
     .mockResolvedValueOnce(json(account))
@@ -89,11 +81,6 @@ it("로그아웃 취소와 API 오류 시 계정을 유지하고 성공하면 �
   renderHeader();
   const user = userEvent.setup();
   await user.click(await screen.findByRole("button", { name: "계정" }));
-  setInterviewActive(true);
-  const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
-  await user.click(screen.getByRole("button", { name: "로그아웃" }));
-  expect(fetcher).toHaveBeenCalledTimes(1);
-  confirm.mockReturnValue(true);
   await user.click(screen.getByRole("button", { name: "로그아웃" }));
   expect(await screen.findByRole("alert")).toHaveTextContent("로그아웃 실패");
   expect(screen.getByRole("dialog")).toBeInTheDocument();
@@ -106,7 +93,6 @@ it("로그아웃 취소와 API 오류 시 계정을 유지하고 성공하면 �
     "/api/auth/logout",
     expect.objectContaining({ method: "POST" }),
   );
-  expect(confirm).toHaveBeenCalledTimes(3);
 });
 
 it("외부 로그인 요청 이벤트를 처리하고 언마운트 시 리스너를 해제한다", async () => {
