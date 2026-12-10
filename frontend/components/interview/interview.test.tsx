@@ -81,16 +81,36 @@ describe("음성 인터뷰", () => {
     Object.defineProperty(navigator, "mediaDevices", {
       configurable: true,
       value: {
-        getUserMedia: vi.fn().mockRejectedValue(new Error("마이크 권한 거부")),
+        getUserMedia: vi
+          .fn()
+          .mockRejectedValue(
+            new DOMException("Permission denied", "NotAllowedError"),
+          ),
       },
     });
     vi.stubGlobal("MediaRecorder", { isTypeSupported: () => true });
     render(<Recorder submit={vi.fn()} busy={false} />);
     fireEvent.click(screen.getByRole("button", { name: "녹음 시작" }));
     expect(await screen.findByRole("alert")).toHaveTextContent(
-      "마이크 권한 거부",
+      "브라우저에서 마이크 사용을 허용",
     );
     vi.unstubAllGlobals();
+  });
+  it("나가기 확인 중에는 녹음 시간이 흐르지 않고 취소하면 같은 답변을 이어 녹음한다", async () => {
+    const { submit } = setupMicrophone();
+    const { rerender } = render(<Recorder busy={false} submit={submit} />);
+    await act(async () =>
+      fireEvent.click(screen.getByRole("button", { name: "녹음 시작" })),
+    );
+    act(() => vi.advanceTimersByTime(2000));
+    rerender(<Recorder busy={false} submit={submit} interrupted />);
+    act(() => vi.advanceTimersByTime(4000));
+    expect(screen.getByRole("timer")).toHaveTextContent("00:02");
+    rerender(<Recorder busy={false} submit={submit} />);
+    fireEvent.click(screen.getByRole("button", { name: "녹음 계속" }));
+    act(() => vi.advanceTimersByTime(1000));
+    fireEvent.click(screen.getByRole("button", { name: "답변 제출" }));
+    expect(submit).toHaveBeenCalledWith(expect.any(Blob), 3);
   });
   it("녹음·일시정지·이어 녹음·제출 및 마이크 해제를 처리한다", async () => {
     const { submit, stopTrack } = setupMicrophone();
@@ -101,13 +121,13 @@ describe("음성 인터뷰", () => {
     act(() => {
       vi.advanceTimersByTime(2000);
     });
-    fireEvent.click(screen.getByRole("button", { name: "일시정지" }));
+    fireEvent.click(screen.getByRole("button", { name: "녹음 일시정지" }));
     expect(screen.getByRole("button", { name: "답변 제출" })).toBeEnabled();
     fireEvent.click(screen.getByRole("button", { name: "녹음 계속" }));
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    fireEvent.click(screen.getByRole("button", { name: "일시정지" }));
+    fireEvent.click(screen.getByRole("button", { name: "녹음 일시정지" }));
     await act(async () => {
       fireEvent.click(screen.getByRole("button", { name: "답변 제출" }));
     });
@@ -144,7 +164,7 @@ describe("음성 인터뷰", () => {
       "status",
     );
     tick(17);
-    fireEvent.click(button("일시정지"));
+    fireEvent.click(button("녹음 일시정지"));
     tick(10);
     expect(screen.getByRole("timer")).toHaveTextContent("02:47");
     expect(screen.getByText("13초 남음")).toBeVisible();

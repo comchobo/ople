@@ -21,7 +21,11 @@ export function InterviewScreen() {
             </p>
           )}
           <Interview
-            exit={() => void move("/planners")}
+            exit={() =>
+              void move("/planners", false, true).catch((cause: Error) =>
+                setError(cause.message),
+              )
+            }
             generated={(job) => {
               const path =
                 job.status === "completed" && job.planner_id

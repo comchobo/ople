@@ -52,7 +52,7 @@ class StrokeAnchor(StrictModel):
     top: float = Field(ge=0, le=100000)
 
 
-class PlanInk(StrictModel):
+class LegacyInk(StrictModel):
     layout: Literal[1, 2] | None = None
     strokes: list[InkStroke] = Field(default_factory=list, max_length=500)
     erased_draft: list[DraftErase] = Field(default_factory=list, max_length=500)
@@ -67,6 +67,33 @@ class PlanInk(StrictModel):
         return self
 
 
+class InkLettering(StrictModel):
+    text: str = Field(min_length=1, max_length=300)
+    style: Literal["title", "body", "label"]
+    x: float = Field(ge=0, le=800)
+    y: float = Field(ge=0, le=100000)
+
+
+class PlanInk(StrictModel):
+    layout: Literal[3]
+    strokes: list[InkStroke] = Field(max_length=10000)
+    lettering: list[InkLettering] | None = Field(default=None, max_length=24000)
+    timelineTop: float = Field(ge=0, le=100000)
+    timelineBottom: float = Field(ge=0, le=100000)
+    questionRules: list[Annotated[float, Field(ge=0, le=100000)]] = Field(
+        min_length=3, max_length=3
+    )
+
+    @model_validator(mode="after")
+    def valid_sheet(self):
+        if sum(map(len, self.strokes)) > 64000:
+            raise ValueError("펜 편집의 저장 공간을 초과했습니다.")
+        positions = [self.timelineTop, self.timelineBottom, *self.questionRules]
+        if positions != sorted(positions):
+            raise ValueError("양식의 위치가 올바르지 않습니다.")
+        return self
+
+
 class Plan(StrictModel):
     kind: Title
     title: Title
@@ -77,7 +104,7 @@ class Plan(StrictModel):
         list[Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=300)]]
         | None
     ) = Field(default=None, max_length=3)
-    ink: PlanInk | None = None
+    ink: PlanInk | LegacyInk | None = None
 
     @model_validator(mode="after")
     def valid_contents(self):
