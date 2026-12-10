@@ -22,7 +22,7 @@
 
 @layer base {
   body {
-    @apply mx-auto w-[768px] bg-paper font-sans text-base text-ink break-keep landscape:w-[1024px];
+    @apply mx-auto w-full bg-paper font-sans text-base text-ink break-keep landscape:max-w-[1180px];
   }
   :focus-visible {
     @apply outline-2 outline-offset-2 outline-focus;
