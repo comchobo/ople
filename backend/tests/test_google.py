@@ -96,11 +96,12 @@ def test_oauth_exchanges_code_validates_signed_identity_and_consumes_attempt(
     assert db.get(OAuthAttempt, sessions.digest(state)) is None
     assert "ople_oauth" not in client.cookies
     assert client.get("/api/auth/me").json()["email"] == "hello@example.com"
-    assert (
-        client.get(f"/api/auth/google/callback?state={state}", follow_redirects=False).status_code
-        == 400
-    )
+    session_hash = sessions.digest(client.cookies["ople_session"])
+    replay = client.get(f"/api/auth/google/callback?state={state}", follow_redirects=False)
+    assert replay.status_code == 307
+    assert replay.headers["location"] == "http://testserver/?auth_error=1"
     assert len(requests) == 2
+    assert db.exec(select(LoginSession.token_hash)).all() == [session_hash]
 
 
 @pytest.mark.parametrize(
@@ -137,6 +138,9 @@ def test_oauth_rejects_invalid_attempt_before_external_requests(client, db, goog
         db.add(attempt)
         db.commit()
     response = client.get(f"/api/auth/google/callback?state={state}&code=x", follow_redirects=False)
-    assert response.status_code == 400
-    assert response.json() == {"detail": "로그인 요청이 만료되었습니다."}
+    assert response.status_code == 307
+    assert response.headers["location"] == "http://testserver/?auth_error=1"
     assert requests == []
+    assert db.exec(select(LoginSession)).all() == []
+    assert "ople_session" not in client.cookies
+    assert "ople_oauth" not in client.cookies
