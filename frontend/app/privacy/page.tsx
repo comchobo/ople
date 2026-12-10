@@ -8,7 +8,7 @@ export default function PrivacyPage() {
   return (
     <main className="page-wrap">
       <article className="document sheet p-10">
-        <h1 className="page-title">개인정보처리방침</h1>
+        <h1 className="page-title font-sans">개인정보처리방침</h1>
         <p className="mt-2 text-muted-ink">시행일: 2026년 11월 19일</p>
         <p>
           Ople 운영자(이하 “운영자”)는 오디세이 플래너 서비스 제공을 위해 아래와
@@ -55,6 +55,10 @@ export default function PrivacyPage() {
             <li>
               Amazon Web Services(SES): 수신 이메일 주소와 인증 메일 내용을
               처리하여 가입 인증 메일을 발송합니다.
+            </li>
+            <li>
+              Amazon Polly: 생성된 인터뷰 질문 텍스트를 받아 한국어 음성으로
+              변환합니다.
             </li>
             <li>
               Cloudflare(Workers AI): 제출한 음성 데이터를 처리하여 텍스트로

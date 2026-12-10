@@ -15,6 +15,7 @@ import { HomeScreen } from "@/components/home/home-screen";
 import { InterviewScreen } from "@/components/interview/interview-screen";
 import { SiteHeader } from "@/components/navigation/site-header";
 import { AuthProvider } from "@/hooks/auth/use-auth";
+import * as worksheet from "@/hooks/planner/worksheet-paper";
 import { PlannerBoardScreen } from "./planner-board-screen";
 import { PlannersScreen } from "./planners-screen";
 
@@ -70,6 +71,18 @@ function sample(): Planner {
 const json = (value: unknown) => new Response(JSON.stringify(value));
 
 it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집을 보존한다", async () => {
+  vi.spyOn(worksheet, "loadPaperFonts").mockResolvedValue(undefined);
+  vi.spyOn(worksheet, "paintPaper").mockReturnValue({
+    height: 520,
+    describe: () => "",
+    ink: {
+      layout: 3,
+      strokes: [],
+      timelineTop: 140,
+      timelineBottom: 360,
+      questionRules: [410, 450, 490],
+    },
+  });
   let stored = sample();
   let completeSave: (() => void) | undefined;
   const writes: Planner[] = [];
@@ -99,11 +112,23 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   render(<Application />);
   await user.click(await screen.findByRole("button", { name: "나의 계획" }));
   await user.click(await screen.findByRole("button", { name: "플랜 편집" }));
-  await user.click(screen.getByRole("button", { name: "대시보드 평가" }));
-  fireEvent.change(screen.getByRole("slider", { name: /나의 자원/ }), {
-    target: { value: "7" },
-  });
-  await user.click(screen.getByRole("button", { name: "저장" }));
+  const canvas = screen.getByLabelText("이전 제목 편집 캔버스");
+  Object.defineProperty(canvas, "setPointerCapture", { value: vi.fn() });
+  vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
+    left: 0,
+    top: 0,
+    width: 800,
+  } as DOMRect);
+  const pen = {
+    pointerId: 1,
+    pointerType: "pen",
+    button: 0,
+    clientX: 96,
+    clientY: 400,
+    pressure: 0.5,
+  };
+  fireEvent.pointerDown(canvas, pen);
+  fireEvent.pointerUp(canvas, pen);
   await waitFor(() => expect(completeSave).toBeDefined());
   const readsBefore = fetcher.mock.calls.filter(
     ([path]) => path === "/api/planners",
@@ -126,7 +151,9 @@ it("이전 저장 완료 후 목록을 갱신해 이름 변경이 최신 편집�
   await user.click(screen.getByRole("button", { name: "변경" }));
   await waitFor(() => expect(writes).toHaveLength(2));
   expect(writes[1]).toEqual({ name: "새 이름" });
-  expect(stored.plans[0].scores.resources).toBe(7);
+  expect(stored.plans[0].ink?.strokes).toEqual([
+    [{ x: 96, y: 400, pressure: 0.5 }],
+  ]);
   expect(
     screen.queryByText(/저장 중|저장됨|저장 실패/),
   ).not.toBeInTheDocument();
@@ -157,7 +184,8 @@ it("홈에서 시작하면 인증된 사용자는 인터뷰로 이동한다", as
   await user.click(await screen.findByRole("button", { name: "인터뷰 시작" }));
   expect(
     await screen.findByRole("heading", {
-      name: "지금의 나부터 이야기해 볼까요?",
+      name: "시작하기 전에",
+      level: 2,
     }),
   ).toBeVisible();
 });
@@ -198,7 +226,8 @@ it.each(["/", "/planners/new"])(
     await user.click(dialog.getByRole("button", { name: "로그인" }));
     expect(
       await screen.findByRole("heading", {
-        name: "지금의 나부터 이야기해 볼까요?",
+        name: "시작하기 전에",
+        level: 2,
       }),
     ).toBeVisible();
     expect(fetcher.mock.calls.map(([path]) => path)).toEqual([

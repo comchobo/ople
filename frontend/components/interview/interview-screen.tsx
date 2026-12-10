@@ -10,7 +10,7 @@ export function InterviewScreen() {
   const move = useAppNavigation();
   const [error, setError] = useState("");
   return (
-    <main className="page-wrap">
+    <main className="voice-page bg-paper">
       {loading ? (
         <p>불러오는 중…</p>
       ) : (
@@ -21,7 +21,11 @@ export function InterviewScreen() {
             </p>
           )}
           <Interview
-            exit={() => void move("/planners")}
+            exit={() =>
+              void move("/planners", false, true).catch((cause: Error) =>
+                setError(cause.message),
+              )
+            }
             generated={(job) => {
               const path =
                 job.status === "completed" && job.planner_id

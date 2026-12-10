@@ -42,6 +42,27 @@ def test_planner_save_delete_and_user_isolation(client, db, plans_data):
     assert client.delete(f"/api/planners/{planner.id}").status_code == 200
 
 
+def test_erased_ink_stays_empty_on_reopen_and_duplicate(client, db, signed_in, plans_data):
+    planner = Planner(user_id=signed_in.id, name="계획", plans=plans_data["plans"])
+    db.add(planner)
+    db.commit()
+    path = f"/api/planners/{planner.id}"
+    previous = planner.plans[0]
+    sheet = {
+        "layout": 3,
+        "timelineTop": 146,
+        "timelineBottom": 400,
+        "questionRules": [490, 530, 570],
+    }
+    for strokes in ([[{"x": 65, "y": 490, "pressure": 0.5}]], []):
+        value = {**previous, "ink": {**sheet, "strokes": strokes}}
+        edit = {"index": 0, "previous": previous, "value": value}
+        assert client.patch(path + "/plans", json={"edits": [edit]}).status_code == 200
+        previous = value
+    assert client.get("/api/planners").json()[0]["plans"][0]["ink"] == previous["ink"]
+    assert client.post(path + "/duplicate", json={}).json()["plans"][0]["ink"] == previous["ink"]
+
+
 def test_audio_is_retained_and_only_metadata_returned(client, db, monkeypatch, tmp_path):
     from services.recording import storage as recording_files
     from services.recording import uploads as recordings

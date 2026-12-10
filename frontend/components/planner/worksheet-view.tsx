@@ -2,63 +2,63 @@
 
 import { useEffect, useRef, useState } from "react";
 import type { Plan } from "@/api/core";
-import { loadPaperFonts, paintPaper } from "@/hooks/planner/plan-paper";
-import {
-  ratingLabels,
-  ratingValue,
-  scoreKeys,
-} from "@/hooks/planner/plan-ratings";
+import { loadPaperFonts, paintPaper } from "@/hooks/planner/worksheet-paper";
 
 export function WorksheetView({ plan }: { plan: Plan }) {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const [fallback, setFallback] = useState(false);
+  const canvas = useRef<HTMLCanvasElement>(null);
+  const [retry, setRetry] = useState(0);
+  const [result, setResult] = useState<{
+    plan: Plan;
+    retry: number;
+    ok: boolean;
+    description?: string;
+  } | null>(null);
   useEffect(() => {
     let active = true;
     loadPaperFonts(plan)
       .then(() => {
-        if (active && ref.current) {
-          paintPaper(ref.current, plan, 2);
-          setFallback(false);
-        }
+        if (!active || !canvas.current) return;
+        const paper = paintPaper(canvas.current, plan, 2);
+        setResult({ plan, retry, ok: true, description: paper.describe() });
       })
       .catch(() => {
-        if (active) setFallback(true);
+        if (active) setResult({ plan, retry, ok: false });
       });
     return () => {
       active = false;
     };
-  }, [plan]);
+  }, [plan, retry]);
+  const ready =
+    result?.plan === plan && result.retry === retry ? result.ok : undefined;
   return (
-    <article className="sheet overflow-x-auto">
+    <article className="sheet overflow-x-auto" aria-label={plan.title}>
+      {ready === undefined && (
+        <p role="status" className="p-6">
+          워크시트를 준비하고 있어요.
+        </p>
+      )}
+      {ready === false && (
+        <div className="grid justify-items-start gap-3 p-6">
+          <p className="text-danger" role="status">
+            워크시트를 표시하지 못했어요. 다시 불러와 주세요.
+          </p>
+          <button
+            type="button"
+            className="control"
+            onClick={() => setRetry(retry + 1)}
+          >
+            워크시트 다시 불러오기
+          </button>
+        </div>
+      )}
       <canvas
-        ref={ref}
-        aria-label="오디세이 플랜 워크시트"
-        hidden={fallback}
+        ref={canvas}
+        role="img"
+        aria-description={ready ? result?.description : undefined}
+        aria-label={`${plan.title} 워크시트`}
+        hidden={!ready}
         className="w-full min-w-[640px]"
       />
-      <div className={fallback ? "grid gap-3 p-5" : "sr-only"}>
-        <h3>{plan.title}</h3>
-        <h4>5년 타임라인</h4>
-        <ol>
-          {plan.pieces.map((p) => (
-            <li key={p.id}>
-              {Math.floor(p.start / 12)}년 · {p.title}
-            </li>
-          ))}
-        </ol>
-        <h4>대시보드</h4>
-        {scoreKeys.map((k) => (
-          <p key={k}>
-            {ratingLabels[k]} · {ratingValue(k, plan.scores[k])}
-          </p>
-        ))}
-        <h4>탐색 질문</h4>
-        <ol>
-          {plan.questions?.map((q) => (
-            <li key={q}>{q}</li>
-          ))}
-        </ol>
-      </div>
     </article>
   );
 }

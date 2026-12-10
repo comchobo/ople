@@ -22,7 +22,7 @@ export function PlannerNameEditor({
           save({ ...planner, name: name.trim() });
         }}
       >
-        <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="planner-name">
+        <label className="field-label" htmlFor="planner-name">
           이름
         </label>
         <input

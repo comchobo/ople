@@ -1,63 +1,93 @@
-import { Volume2 } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+"use client";
+
+import { Headphones, Pause, Play, RotateCcw } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { VoiceButton, VoiceStatus } from "./voice-controls";
 
 export function SpokenQuestion({
-  question,
-  recording = false,
+  src,
+  onEnd,
+  interrupted = false,
 }: {
-  question: string;
-  recording?: boolean;
+  src: string;
+  onEnd: () => void;
+  interrupted?: boolean;
 }) {
-  const [error, setError] = useState(false);
-  const current = useRef<SpeechSynthesisUtterance | null>(null);
-  const speak = useCallback(() => {
-    if (!window.speechSynthesis || !window.SpeechSynthesisUtterance) {
-      setError(true);
-      return;
-    }
-    const speech = new SpeechSynthesisUtterance(question);
-    speech.lang = "ko-KR";
-    current.current = speech;
-    setError(false);
-    speech.onerror = ({ error }) => {
-      if (
-        current.current === speech &&
-        error !== "canceled" &&
-        error !== "interrupted"
-      )
-        setError(true);
-    };
-    window.speechSynthesis.cancel();
-    window.speechSynthesis.speak(speech);
-  }, [question]);
+  const audio = useRef<HTMLAudioElement>(null);
+  const [state, setState] = useState<
+    "loading" | "playing" | "paused" | "failed"
+  >("loading");
   useEffect(() => {
-    // Defer until the active question is painted and discard strict-mode replays.
-    const timer = window.setTimeout(speak, 0);
+    const player = audio.current;
+    if (!player) return;
+    let active = true;
+    player.play().catch((err: Error) => {
+      if (active)
+        setState(err.name === "NotAllowedError" ? "paused" : "failed");
+    });
     return () => {
-      window.clearTimeout(timer);
-      if (current.current) {
-        current.current = null;
-        window.speechSynthesis.cancel();
-      }
+      active = false;
+      player.pause();
     };
-  }, [speak]);
+  }, []);
+  useEffect(() => {
+    if (interrupted) audio.current?.pause();
+  }, [interrupted]);
+  const label =
+    state === "playing"
+      ? "질문 일시정지"
+      : state === "failed"
+        ? "질문 재생 다시 시도"
+        : "질문 재생";
   return (
-    <section className="sheet grid content-center gap-4 p-8">
-      <h1 className="page-title">{question}</h1>
-      <button
-        className="control justify-self-start"
-        type="button"
-        disabled={recording}
-        onClick={speak}
-      >
-        <Volume2 size={18} aria-hidden="true" /> 질문 듣기
-      </button>
-      {error && (
-        <p role="status" className="text-sm text-muted-ink">
-          음성을 재생하지 못했어요. 질문 듣기를 다시 누르거나 화면의 질문을 읽어
-          주세요.
-        </p>
-      )}
-    </section>
+    <>
+      {/* biome-ignore lint/a11y/useMediaCaption: Interview questions are intentionally voice-only. */}
+      <audio
+        ref={audio}
+        src={src}
+        onPlaying={() => setState("playing")}
+        onPause={() => setState("paused")}
+        onError={() => setState("failed")}
+        onEnded={onEnd}
+      />
+      <VoiceStatus
+        icon={Headphones}
+        title={
+          state === "playing"
+            ? "질문을 듣고 있어요"
+            : state === "paused"
+              ? "재생 대기"
+              : state === "failed"
+                ? "질문을 재생하지 못했어요"
+                : "질문 음성 준비 중"
+        }
+        hint={
+          state === "failed"
+            ? "연결 상태를 확인한 뒤 다시 재생해 주세요."
+            : state === "paused"
+              ? "재생 버튼을 누르면 질문을 들을 수 있어요."
+              : "재생이 끝나면 답변을 녹음할 수 있어요."
+        }
+      />
+      <div className="voice-dock">
+        <VoiceButton
+          label={label}
+          primary={state !== "playing"}
+          icon={
+            state === "playing" ? Pause : state === "failed" ? RotateCcw : Play
+          }
+          disabled={state === "loading"}
+          onClick={() => {
+            const player = audio.current;
+            if (!player) return;
+            if (state === "playing") player.pause();
+            else {
+              if (state === "failed") player.load();
+              void player.play().catch(() => setState("failed"));
+            }
+          }}
+        />
+      </div>
+    </>
   );
 }

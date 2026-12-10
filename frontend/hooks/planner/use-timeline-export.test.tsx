@@ -1,8 +1,15 @@
 import { act, renderHook } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { Piece, Plan } from "@/api/core";
-import { paintPaper } from "./plan-paper";
+import { letterStrokes } from "./draft-lettering";
 import { useTimelineExport } from "./use-timeline-export";
+import { packPaths, paintPaper, sheetPaths } from "./worksheet-paper";
+
+vi.mock("./draft-lettering", () => ({
+  letterStrokes: vi.fn((_text: string, _font: string, x: number, y: number) => [
+    [{ x, y, pressure: 0.5 }],
+  ]),
+}));
 
 const piece: Piece = {
   id: "p",
@@ -68,7 +75,7 @@ function canvasContext() {
   return { ...context, composites };
 }
 
-it("이전 필기의 밑줄과 지운 자국은 저장 당시 활동의 좌표에서 다시 열린다", () => {
+it("워크시트 좌표가 아닌 획과 지우개 기록은 내보내지 않는다", () => {
   const ctx = canvasContext();
   const old = {
     ...plan,
@@ -84,12 +91,12 @@ it("이전 필기의 밑줄과 지운 자국은 저장 당시 활동의 좌표�
   };
   paintPaper(document.createElement("canvas"), old);
   expect(ctx.fillText).toHaveBeenCalledWith(
-    piece.title,
-    56,
+    "대시보드",
+    expect.any(Number),
     expect.any(Number),
   );
-  expect(ctx.arc).toHaveBeenCalledWith(60, 400, 2.25, 0, 2 * Math.PI);
-  expect(ctx.arc).toHaveBeenCalledWith(60, 8, 12, 0, 2 * Math.PI);
+  expect(ctx.arc).not.toHaveBeenCalledWith(60, 400, 2.25, 0, 2 * Math.PI);
+  expect(ctx.translate).not.toHaveBeenCalled();
 });
 
 it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤 URL을 해제한다", async () => {
@@ -123,13 +130,11 @@ it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤
   expect(result.current.exporting).toBe(false);
   expect(result.current.error).toBe("");
   for (const text of [
-    "나의 삶",
     "0년 · 지금",
     "5년",
-    "작은 실험",
-    "어떤 점을 탐색할까?",
     "나의 자원",
-    "0",
+    "차가움 — 뜨거움",
+    "비어 있음 — 가득 참",
   ]) {
     expect(context.fillText).toHaveBeenCalledWith(
       text,
@@ -137,9 +142,10 @@ it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤
       expect.any(Number),
     );
   }
-  expect(context.composites).toContain("destination-out");
+  expect(vi.mocked(letterStrokes).mock.calls.map(([text]) => text)).toEqual(
+    expect.arrayContaining(["나의 삶", "작은 실험", "어떤 점을 탐색할까?"]),
+  );
   expect(context.arc).toHaveBeenCalledWith(30, 35, 2.25, 0, 2 * Math.PI);
-  expect(context.arc).toHaveBeenCalledWith(40, 6, 12, 0, 2 * Math.PI);
   expect(createObjectURL).toHaveBeenCalledWith(blob);
   const anchor = click.mock.instances[0] as HTMLAnchorElement;
   expect(anchor.download).toBe("계획_A_B.png");
@@ -183,55 +189,42 @@ it("안전한 이미지 크기를 초과하면 PNG를 인코딩하지 않는다"
   expect(encode).not.toHaveBeenCalled();
 });
 
-it("타임라인이 길어져도 탐색 질문에 지운 자국이 붙어 있고 활동을 모두 그린다", () => {
-  const context = canvasContext();
-  const canvas = document.createElement("canvas");
+it("모든 획을 지운 뒤에도 양식은 같은 위치에 남고 초안은 다시 그리지 않는다", () => {
+  const context = canvasContext(),
+    canvas = document.createElement("canvas");
   const initial = paintPaper(canvas, plan);
-  const original = context.translate.mock.calls[0][1];
-  const rating = initial.blocks.find(({ id }) => id === "rating:resources");
-  if (!rating) throw new Error("자기평가 위치 누락");
-  context.translate.mockClear();
-  context.fillText.mockClear();
+  vi.mocked(letterStrokes).mockClear();
   context.arc.mockClear();
-  const expanded = paintPaper(canvas, {
+  const cleared = paintPaper(canvas, {
     ...plan,
-    ink: {
-      layout: 2,
-      strokes: [
-        [{ x: 65, y: original + 10, pressure: 0.5 }],
-        [{ x: 130, y: rating.top + 10, pressure: 0.5 }],
-      ],
-      erased_draft: plan.ink?.erased_draft ?? [],
-      anchors: [
-        { block: "question:0", top: original },
-        { block: rating.id, top: rating.top },
-      ],
-    },
-    pieces: Array.from({ length: 201 }, () => ({
-      ...piece,
-      description: "한 줄\n두 줄\n세 줄\n네 줄",
-    })),
+    ink: packPaths(initial.ink, []),
   });
-  expect(context.translate.mock.calls[0][1]).toBeGreaterThan(original);
-  const expandedRating = expanded.blocks.find(({ id }) => id === rating.id);
-  if (!expandedRating) throw new Error("자기평가 위치 누락");
-  expect(expandedRating.top).toBeGreaterThan(rating.top);
-  expect(context.arc).toHaveBeenCalledWith(
-    130,
-    expandedRating.top + 10,
-    2.25,
-    0,
-    2 * Math.PI,
+  expect(cleared.height).toBe(initial.height);
+  expect(context.arc).toHaveBeenCalledTimes(4);
+  expect(letterStrokes).not.toHaveBeenCalled();
+  expect(cleared.describe()).not.toContain(piece.title);
+});
+
+it("활동 201개의 초안에서 게이지를 표시해도 전체 글자 획을 다시 저장하지 않고 내용을 다시 읽을 수 있다", () => {
+  canvasContext();
+  const canvas = document.createElement("canvas");
+  const long = {
+    ...plan,
+    ink: null,
+    scores: {},
+    pieces: Array.from({ length: 201 }, (_, i) => ({
+      ...piece,
+      id: String(i),
+    })),
+  };
+  const initial = paintPaper(canvas, long);
+  const mark = [{ x: 65, y: initial.ink.timelineBottom + 85, pressure: 0.4 }];
+  const ink = packPaths(initial.ink, [...sheetPaths(initial.ink), mark]);
+  expect(ink.strokes).toEqual([mark]);
+  const reopened = paintPaper(canvas, { ...long, ink: structuredClone(ink) });
+  expect(reopened.describe()).toContain("13–18개월 작은 실험");
+  expect(reopened.describe()).toContain("어떤 점을 탐색할까?");
+  expect(sheetPaths(reopened.ink)).toEqual(
+    sheetPaths(initial.ink).concat([mark]),
   );
-  expect(context.arc).toHaveBeenCalledWith(
-    65,
-    context.translate.mock.calls[0][1] + 10,
-    2.25,
-    0,
-    2 * Math.PI,
-  );
-  expect(
-    context.fillText.mock.calls.filter(([text]) => text === piece.title),
-  ).toHaveLength(201);
-  expect(canvas.width * canvas.height).toBeLessThan(12_020_000);
 });

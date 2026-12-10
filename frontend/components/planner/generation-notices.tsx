@@ -16,7 +16,7 @@ export function GenerationNotices({
         className="sheet flex flex-wrap items-center justify-between gap-2 p-4 text-sm"
         key={job.id}
       >
-        <span>
+        <span role="status" className={job.error ? "text-danger" : undefined}>
           {job.status === "running"
             ? "플래너 생성 중…"
             : job.error || "생성을 시작할 수 있습니다."}

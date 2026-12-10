@@ -2,9 +2,19 @@
 @import url("https://fonts.googleapis.com/css2?family=Gaegu:wght@700&family=Gowun+Dodum&display=swap");
 @import "tailwindcss";
 
+@layer components {
+  #app:has(> .voice-page) > :is(header, footer) {
+    @apply hidden;
+  }
+  .voice-dock {
+    @apply mt-6 flex flex-wrap gap-2;
+  }
+}
+
 @theme {
   --breakpoint-*: initial;
   --color-paper: #faf4ea;
+  --color-desk: #eee7dd;
   --color-sheet: #fffdf8;
   --color-ink: #2f2421;
   --color-muted-ink: #6d5a52;
@@ -21,6 +31,9 @@
 }
 
 @layer base {
+  html {
+    @apply bg-desk;
+  }
   body {
     @apply mx-auto w-full bg-paper font-sans text-base text-ink break-keep portrait:max-w-[820px] landscape:max-w-[1180px];
   }
@@ -43,7 +56,10 @@
     @apply mx-auto w-full px-6 py-8;
   }
   .page-title {
-    @apply font-hand text-[2.75rem] leading-[1.15] font-bold text-balance wrap-anywhere;
+    @apply font-hand text-[2.75rem] leading-[1.15] font-bold text-balance wrap-anywhere after:mt-2 after:block after:h-1 after:w-16 after:-rotate-1 after:rounded-[50%] after:bg-apricot;
+  }
+  .field-label {
+    @apply mt-4 mb-1 block text-sm leading-[1.45] font-medium;
   }
   .plan-title {
     @apply font-hand text-[2rem] leading-[1.25] font-bold wrap-anywhere;
@@ -59,6 +75,10 @@
   }
   .control-quiet {
     @apply border-transparent bg-transparent hover:bg-paper;
+  }
+  .ink-tool {
+    @apply relative inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink enabled:cursor-pointer enabled:not-aria-pressed:hover:bg-paper aria-pressed:bg-apricot aria-pressed:text-primary disabled:text-muted-ink/35 motion-safe:transition-colors motion-safe:duration-100;
+    @apply aria-pressed:after:absolute aria-pressed:after:bottom-1 aria-pressed:after:size-1 aria-pressed:after:rounded-full aria-pressed:after:bg-current;
   }
   .field {
     @apply min-h-11 w-full rounded-lg border border-control-border bg-sheet px-3 py-2 text-base text-ink placeholder:text-muted-ink;

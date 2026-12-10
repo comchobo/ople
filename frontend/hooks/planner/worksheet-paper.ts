@@ -1,343 +1,343 @@
 import type {
-  DraftErase,
+  InkLettering,
   InkPoint,
   InkStroke,
   Plan,
   PlanInk,
 } from "@/api/core";
-import { ratingLabels, ratingValue, scoreKeys } from "./plan-ratings";
+import { letterStrokes } from "./draft-lettering";
+import { ratingLabels, scoreKeys } from "./plan-ratings";
 
 export const paperWidth = 800;
-export const paperMaxHeight = 100000;
-export type PaperBlock = {
-  id: string;
-  top: number;
-  bottom: number;
-  erasable: boolean;
-  left?: number;
-  right?: number;
-};
-
-export function resolveStrokes(
-  ink: PlanInk | null | undefined,
-  blocks: PaperBlock[],
-) {
-  const positions = new Map(blocks.map(({ id, top }) => [id, top]));
-  return (
-    ink?.strokes.map((stroke, index) => {
-      const anchor = ink.anchors?.[index];
-      const top = anchor && positions.get(anchor.block);
-      if (!anchor || top == null || top === anchor.top) return stroke;
-      return stroke.map((point) => ({
-        ...point,
-        y: point.y + top - anchor.top,
-      }));
-    }) ?? []
-  );
-}
-
-export function anchorDraftErase(
-  path: InkStroke,
-  blocks: PaperBlock[],
-): DraftErase[] {
-  if (!path.length) return [];
-  const ys = path.map((point) => point.y);
-  const min = Math.min(...ys);
-  const max = Math.max(...ys);
-  return blocks
-    .filter(
-      ({ top, bottom, left = 0, right = paperWidth, erasable }) =>
-        erasable &&
-        top - 12 <= max &&
-        bottom + 12 >= min &&
-        path.some((p) => p.x >= left - 12 && p.x <= right + 12),
-    )
-    .map(({ id, top }) => ({
-      block: id,
-      path: path.map((point) => ({ ...point, y: point.y - top })),
-    }));
-}
+const col = (paperWidth - 48) / 5;
 const body = '17px "Gowun Dodum", sans-serif';
 const title = "bold 38px Gaegu, sans-serif";
 const label = '16px "Pretendard Variable", Pretendard, sans-serif';
+const fonts = { body, label, title };
+const scaleLabels = [
+  "0 — 100",
+  "차가움 — 뜨거움",
+  "비어 있음 — 가득 참",
+  "0 — 100",
+];
 
 export async function loadPaperFonts(plan: Plan) {
   const text = [
-    plan.kind,
     plan.title,
-    plan.description,
+    ...plan.pieces.map((p) => p.title),
     ...(plan.questions ?? []),
-    ...plan.pieces.flatMap((piece) => [piece.title, piece.description]),
-    "5년 타임라인 지금 탐색 질문 자기평가 개인 생활 일 개월차부터 나의 자원 선호도 자신감 일관성 미평가 차가움 뜨거움 비어 있음 가득 참 0123456789 · ↔ • /",
+    "6단어 제목 5년 타임라인 지금 탐색 질문 대시보드 개월",
+    ...Object.values(ratingLabels),
+    ...scaleLabels,
+    "0123456789",
   ].join(" ");
-  const characters = [...new Set(text)].join("");
   await Promise.all(
-    [body, title, label].map((font) => document.fonts.load(font, characters)),
+    [body, title, label].map((font) =>
+      document.fonts.load(font, [...new Set(text)].join("")),
+    ),
   );
 }
 
-function wrap(context: CanvasRenderingContext2D, text: string, width: number) {
+function wrap(ctx: CanvasRenderingContext2D, text: string, width: number) {
   return text.split("\n").flatMap((paragraph) => {
     const lines: string[] = [];
     let line = "";
     for (const word of paragraph.split(/\s+/)) {
       const next = line ? `${line} ${word}` : word;
-      if (context.measureText(next).width <= width) {
+      if (ctx.measureText(next).width <= width) {
         line = next;
         continue;
       }
       if (line) lines.push(line);
       line = "";
-      for (const character of word) {
-        if (line && context.measureText(line + character).width > width) {
+      for (const ch of word) {
+        if (line && ctx.measureText(line + ch).width > width) {
           lines.push(line);
           line = "";
         }
-        line += character;
+        line += ch;
       }
     }
     return [...lines, line];
   });
 }
 
-export function paintStroke(
-  context: CanvasRenderingContext2D,
-  stroke: InkStroke,
-  erase = false,
-) {
-  if (!stroke.length) return;
-  context.lineCap = "round";
-  context.strokeStyle = context.fillStyle = "#315C51";
-  const width = (point: InkPoint) => (erase ? 24 : 1 + 7 * point.pressure);
-  const first = stroke[0];
-  context.beginPath();
-  context.arc(first.x, first.y, width(first) / 2, 0, 2 * Math.PI);
-  context.fill();
-  for (let index = 1; index < stroke.length; index++) {
-    const previous = stroke[index - 1];
-    const point = stroke[index];
-    context.beginPath();
-    context.lineWidth = (width(previous) + width(point)) / 2;
-    context.moveTo(previous.x, previous.y);
-    context.lineTo(point.x, point.y);
-    context.stroke();
+const drafts = new WeakMap<Plan, PlanInk>();
+const pathsByLine = new WeakMap<InkLettering, InkStroke[]>();
+
+function linePaths(line: InkLettering) {
+  let paths = pathsByLine.get(line);
+  if (!paths) {
+    paths = letterStrokes(
+      line.text,
+      fonts[line.style],
+      line.x,
+      line.y,
+      line.style === "title" ? 44 : 24,
+    );
+    pathsByLine.set(line, paths);
   }
+  return paths;
 }
 
-export function nearSegment(point: InkPoint, a: InkPoint, b: InkPoint) {
-  const dx = b.x - a.x;
-  const dy = b.y - a.y;
-  const ratio =
-    dx || dy
-      ? Math.min(
-          1,
-          Math.max(
-            0,
-            ((point.x - a.x) * dx + (point.y - a.y) * dy) / (dx * dx + dy * dy),
-          ),
-        )
-      : 0;
-  return (
-    Math.hypot(point.x - a.x - ratio * dx, point.y - a.y - ratio * dy) <= 14
-  );
+// Editing and hit testing see just paths. Intact lettering can be serialized as
+// a positioned line rather than thousands of points; it also keeps its text alternative.
+export function sheetPaths(ink: PlanInk) {
+  return ink.lettering?.length
+    ? [...ink.lettering.flatMap(linePaths), ...ink.strokes]
+    : ink.strokes;
 }
 
-// Use the same paper coordinates, text wrapping and ink layers in the editor and PNG.
-export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
-  const drawingContext = canvas.getContext("2d");
-  if (!drawingContext) throw new Error("이미지를 생성할 수 없습니다.");
-  const context = drawingContext;
-  type Line = {
-    text: string;
-    x: number;
-    y: number;
-    font: string;
-    draft: boolean;
-  };
-  const lines: Line[] = [];
-  const blocks: PaperBlock[] = [];
-  let y = 32;
-  function text(
-    value: string,
-    font: string,
-    {
-      x = 24,
-      width = paperWidth - x - 24,
-      block = "",
-      spacing = 24,
-      erasable = Boolean(block),
-    }: {
-      x?: number;
-      width?: number;
-      block?: string;
-      spacing?: number;
-      erasable?: boolean;
-    } = {},
+export function packPaths(before: PlanInk, strokes: InkStroke[]): PlanInk {
+  if (!before.lettering?.length) return { ...before, strokes };
+  const remaining = new Set(strokes);
+  const lettering = before.lettering.filter((line) => {
+    const paths = linePaths(line);
+    if (!paths.every((path) => remaining.has(path))) return false;
+    for (const path of paths) remaining.delete(path);
+    return true;
+  });
+  return { ...before, lettering, strokes: [...remaining] };
+}
+
+function draftInk(ctx: CanvasRenderingContext2D, plan: Plan): PlanInk {
+  const cached = drafts.get(plan);
+  if (cached) return cached;
+  const lettering: InkLettering[] = [];
+  function write(
+    text: string,
+    style: InkLettering["style"],
+    x: number,
+    y: number,
+    width: number,
+    spacing: number,
   ) {
-    const top = y;
-    context.font = font;
-    for (const line of wrap(context, value, width)) {
-      lines.push({ text: line, x, y, font, draft: erasable });
+    ctx.font = fonts[style];
+    for (const line of wrap(ctx, text, width)) {
+      if (line.trim()) lettering.push({ text: line, style, x, y });
       y += spacing;
     }
-    if (block)
-      blocks.push({
-        id: block,
-        top,
-        bottom: y,
-        erasable,
-        left: x,
-        right: x + width,
-      });
+    return y;
   }
-  text("6단어 제목", label);
-  text(plan.title, title, { block: "title", spacing: 44 });
-  y += 16;
-  text("5년 타임라인", label, {
-    block: "timeline-heading",
-    spacing: 30,
-    erasable: false,
-  });
+  const timelineTop = write(plan.title, "title", 24, 56, 752, 44) + 46;
+  let timelineBottom = timelineTop + 226;
   const pieces = [...plan.pieces].sort((a, b) => a.start - b.start);
-  const top = y,
-    col = (paperWidth - 48) / 5;
-  let floor = top + 226;
-  for (let year = 0; year <= 5; year++) {
-    y = top;
-    const x = 24 + year * col;
-    text(year === 0 ? "0년 · 지금" : `${year}년`, label, {
-      block: `year:${year}`,
-      x: year === 5 ? x - 35 : x + 5,
-      erasable: false,
-    });
-    const events = pieces.filter(
-      (piece) => Math.min(4, Math.floor(piece.start / 12)) === year,
-    );
-    y += 12;
-    for (const piece of events) {
-      const key = `piece:start:${piece.id}`;
-      text(`${piece.start + 1}–${piece.start + piece.duration}개월`, label, {
-        x: x + 8,
-        width: col - 16,
-        block: `${key}:time`,
-      });
-      text(piece.title, body, {
-        x: x + 8,
-        width: col - 16,
-        block: `${key}:title`,
-      });
-      y += 16;
+  for (let year = 0; year < 5; year++) {
+    const x = 32 + year * col;
+    let y = timelineTop + 36;
+    for (const piece of pieces.filter(
+      (p) => Math.floor(p.start / 12) === year,
+    )) {
+      y = write(
+        `${piece.start + 1}–${piece.start + piece.duration}개월`,
+        "label",
+        x,
+        y,
+        col - 16,
+        24,
+      );
+      y = write(piece.title, "body", x, y, col - 16, 24) + 16;
     }
-    floor = Math.max(floor, y + 16);
+    timelineBottom = Math.max(timelineBottom, y + 16);
   }
-  y = floor + 24;
-  text("탐색 질문", label, {
-    x: 364,
-    block: "questions-heading",
-    spacing: 44,
-    erasable: false,
+  let y = timelineBottom + 68;
+  const questionRules = Array.from({ length: 3 }, (_, i) => {
+    const rule = write(plan.questions?.[i] ?? "", "body", 384, y, 392, 24);
+    y = rule + 12;
+    return rule;
   });
-  const rules: number[] = [];
-  for (let i = 0; i < Math.max(3, plan.questions?.length ?? 0); i++) {
-    text(plan.questions?.[i] ?? "", body, { x: 364, block: `question:${i}` });
-    rules.push(y);
-    y += 12;
-  }
-  const end = y;
-  y = floor + 24;
-  text("대시보드", label, {
-    block: "rating-heading",
-    spacing: 44,
-    erasable: false,
-  });
+  checkHeight(y + 24);
+  const strokes: InkStroke[] = [];
+  // Imported numeric marks become ordinary pen strokes, including in home examples.
   for (const [i, key] of scoreKeys.entries()) {
-    y = floor + 108;
-    text(ratingLabels[key], label, {
-      x: 24 + i * 83,
-      block: `rating:${key}`,
-      erasable: false,
-    });
-    text(ratingValue(key, plan.scores[key]), label, { x: 24 + i * 83 });
+    const value = plan.scores[key];
+    if (value == null) continue;
+    const x = 65 + i * 88,
+      y = timelineBottom + 98;
+    const angle = Math.PI * (1 + value / 10);
+    strokes.push([
+      { x, y, pressure: 0.25 },
+      {
+        x: x + 26 * Math.cos(angle),
+        y: y + 26 * Math.sin(angle),
+        pressure: 0.25,
+      },
+    ]);
   }
-  y = Math.max(end, y);
-  const strokes = resolveStrokes(plan.ink, blocks);
-  for (const stroke of strokes) {
-    for (const point of stroke) y = Math.max(y, point.y);
-  }
-  const height = y + 24;
-  if (height > paperMaxHeight)
+  if (plan.ink?.layout === 2) strokes.push(...plan.ink.strokes);
+  const ink: PlanInk = {
+    layout: 3,
+    lettering,
+    strokes,
+    timelineTop,
+    timelineBottom,
+    questionRules,
+  };
+  drafts.set(plan, ink);
+  return ink;
+}
+
+function checkHeight(height: number) {
+  if (height > 100000)
     throw new Error("플랜이 너무 길어 종이 영역에 모두 표시할 수 없어요.");
+}
+
+export function paintStroke(ctx: CanvasRenderingContext2D, stroke: InkStroke) {
+  const first = stroke[0];
+  if (!first) return;
+  const width = (p: InkPoint) => 1 + 7 * p.pressure;
+  ctx.lineCap = ctx.lineJoin = "round";
+  ctx.strokeStyle = ctx.fillStyle = "#2F2421";
+  if (stroke.length === 1) {
+    ctx.beginPath();
+    ctx.arc(first.x, first.y, width(first) / 2, 0, Math.PI * 2);
+    ctx.fill();
+    return;
+  }
+  ctx.beginPath();
+  ctx.moveTo(first.x, first.y);
+  for (let i = 1; i < stroke.length; i++) {
+    const a = stroke[i - 1],
+      b = stroke[i];
+    const w = (width(a) + width(b)) / 2;
+    if (i > 1 && ctx.lineWidth !== w) {
+      ctx.stroke();
+      ctx.beginPath();
+      ctx.moveTo(a.x, a.y);
+    }
+    ctx.lineWidth = w;
+    ctx.lineTo(b.x, b.y);
+  }
+  ctx.stroke();
+}
+
+export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 2) {
+  const ctx = canvas.getContext("2d");
+  if (!ctx) throw new Error("이미지를 생성할 수 없습니다.");
+  const ink = plan.ink?.layout === 3 ? plan.ink : draftInk(ctx, plan);
+  let height = Math.max(ink.timelineBottom + 174, ...ink.questionRules) + 24;
+  for (const path of ink.strokes)
+    for (const p of path) height = Math.max(height, p.y + 6);
+  checkHeight(height);
   const fit = Math.min(
     scale,
     16000 / height,
     Math.sqrt(12_000_000 / (paperWidth * height)),
   );
-  const width = Math.round(paperWidth * fit);
-  const pixels = Math.round(height * fit);
+  const width = Math.round(paperWidth * fit),
+    pixels = Math.round(height * fit);
   if (canvas.width !== width) canvas.width = width;
   if (canvas.height !== pixels) canvas.height = pixels;
-  context.setTransform(width / paperWidth, 0, 0, pixels / height, 0, 0);
-  context.clearRect(0, 0, paperWidth, height);
-  context.textBaseline = "top";
-  function paintLines(draft: boolean) {
-    for (const line of lines) {
-      if (line.draft !== draft) continue;
-      context.font = line.font;
-      context.fillStyle = "#2F2421";
-      context.fillText(line.text, line.x, line.y);
+  ctx.setTransform(width / paperWidth, 0, 0, pixels / height, 0, 0);
+  paintTemplate(ctx, ink, height);
+  for (const stroke of sheetPaths(ink)) paintStroke(ctx, stroke);
+  return {
+    ink,
+    height,
+    describe: () =>
+      [
+        "6단어 제목, 5년 타임라인, 대시보드, 탐색 질문.",
+        ...(ink.lettering ?? []).map((line) => line.text),
+        ...(ink.strokes.length ? ["필기한 내용이 있습니다."] : []),
+      ].join(" "),
+  };
+}
+
+type Bounds = { left: number; right: number; top: number; bottom: number };
+const boundsCache = new WeakMap<InkStroke, Bounds>();
+// Only committed strokes are indexed; the in-progress pen path is still mutable.
+export function boundsOf(stroke: InkStroke) {
+  let box = boundsCache.get(stroke);
+  if (!box) {
+    box = {
+      left: Infinity,
+      right: -Infinity,
+      top: Infinity,
+      bottom: -Infinity,
+    };
+    for (const { x, y } of stroke) {
+      box.left = Math.min(box.left, x - 5);
+      box.right = Math.max(box.right, x + 5);
+      box.top = Math.min(box.top, y - 5);
+      box.bottom = Math.max(box.bottom, y + 5);
     }
+    boundsCache.set(stroke, box);
   }
-  paintLines(true);
-  context.globalCompositeOperation = "destination-out";
-  const bounds = new Map(blocks.map((block) => [block.id, block]));
-  for (const erase of plan.ink?.erased_draft ?? []) {
-    const block = bounds.get(erase.block);
-    if (!block?.erasable) continue;
-    context.save();
-    context.beginPath();
-    context.rect(
-      block.left ?? 0,
-      block.top,
-      (block.right ?? paperWidth) - (block.left ?? 0),
-      block.bottom - block.top,
-    );
-    context.clip();
-    context.translate(0, block.top);
-    paintStroke(context, erase.path, true);
-    context.restore();
+  return box;
+}
+
+export function repaintErased(
+  ctx: CanvasRenderingContext2D,
+  ink: PlanInk,
+  height: number,
+  removed: InkStroke[],
+) {
+  if (!removed.length) return;
+  const boxes = removed.map(boundsOf);
+  const left = Math.floor(Math.min(...boxes.map((b) => b.left))),
+    right = Math.ceil(Math.max(...boxes.map((b) => b.right)));
+  const top = Math.floor(Math.min(...boxes.map((b) => b.top))),
+    bottom = Math.ceil(Math.max(...boxes.map((b) => b.bottom)));
+  ctx.save();
+  ctx.beginPath();
+  ctx.rect(left, top, right - left, bottom - top);
+  ctx.clip();
+  paintTemplate(ctx, ink, height);
+  for (const stroke of ink.strokes) {
+    const b = boundsOf(stroke);
+    if (
+      b.left <= right &&
+      b.right >= left &&
+      b.top <= bottom &&
+      b.bottom >= top
+    )
+      paintStroke(ctx, stroke);
   }
-  context.globalCompositeOperation = "source-over";
-  function rule(x: number, y: number, x2: number, y2: number) {
-    context.beginPath();
-    context.moveTo(x, y);
-    context.lineTo(x2, y2);
-    context.stroke();
+  ctx.restore();
+}
+
+function paintTemplate(
+  ctx: CanvasRenderingContext2D,
+  ink: PlanInk,
+  height: number,
+) {
+  const { timelineTop: top, timelineBottom: floor, questionRules } = ink;
+  ctx.fillStyle = "#FFFDF8";
+  ctx.fillRect(0, 0, paperWidth, height);
+  ctx.textBaseline = "top";
+  ctx.font = label;
+  ctx.fillStyle = "#2F2421";
+  ctx.fillText("6단어 제목", 24, 32);
+  ctx.fillText("5년 타임라인", 24, top - 30);
+  ctx.lineWidth = 1;
+  ctx.strokeStyle = "#E5D5C7";
+  ctx.beginPath();
+  for (let i = 0; i <= 5; i++) {
+    const x = 24 + i * col;
+    ctx.fillText(i ? `${i}년` : "0년 · 지금", x + (i === 5 ? -35 : 5), top);
+    ctx.moveTo(x, top + 24);
+    ctx.lineTo(x, floor);
   }
-  context.lineWidth = 1;
-  context.strokeStyle = "#c8b9ab";
-  for (let i = 0; i <= 5; i++)
-    rule(24 + i * col, top + 24, 24 + i * col, floor);
-  rule(24, floor, 776, floor);
-  for (const pos of rules) rule(364, pos, 776, pos);
+  ctx.moveTo(24, floor);
+  ctx.lineTo(776, floor);
+  ctx.fillText("대시보드", 24, floor + 24);
+  ctx.fillText("탐색 질문", 384, floor + 24);
+  for (const y of questionRules) {
+    ctx.moveTo(384, y);
+    ctx.lineTo(776, y);
+  }
+  ctx.stroke();
+  ctx.strokeStyle = "#8B7164";
+  ctx.textAlign = "center";
   for (const [i, key] of scoreKeys.entries()) {
-    const cx = 53 + i * 83,
-      cy = floor + 97;
-    context.strokeStyle = "#8b7164";
-    context.beginPath();
-    context.arc(cx, cy, 28, Math.PI, 2 * Math.PI);
-    context.stroke();
-    const score = plan.scores[key];
-    if (score != null) {
-      const angle = Math.PI * (1 + score / 10);
-      context.strokeStyle = "#8f3c2b";
-      rule(cx, cy, cx + 24 * Math.cos(angle), cy + 24 * Math.sin(angle));
-    }
+    const x = 65 + i * 88;
+    ctx.beginPath();
+    ctx.arc(x, floor + 98, 30, Math.PI, 2 * Math.PI);
+    ctx.stroke();
+    ctx.font = label;
+    ctx.fillText(ratingLabels[key], x, floor + 110);
+    ctx.font = '11px "Pretendard Variable", Pretendard, sans-serif';
+    ctx.fillText(scaleLabels[i], x, floor + 135);
   }
-  paintLines(false);
-  for (const stroke of strokes) paintStroke(context, stroke);
-  context.globalCompositeOperation = "destination-over";
-  context.fillStyle = "#FFFDF8";
-  context.fillRect(0, 0, paperWidth, height);
-  context.globalCompositeOperation = "source-over";
-  return { blocks, height };
+  ctx.textAlign = "start";
 }

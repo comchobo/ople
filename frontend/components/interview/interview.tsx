@@ -1,11 +1,16 @@
 "use client";
 
+import { BookOpen, Headphones, LogOut, Play, RotateCcw } from "lucide-react";
+import Image from "next/image";
 import { useState } from "react";
 import type { Job } from "@/api/core";
+import { Modal } from "@/components/modal";
 import { useInterview } from "@/hooks/interview/use-interview";
-import { InterviewSteps } from "./interview-steps";
+import { InterviewIntro } from "./interview-intro";
+import { InterviewOverview } from "./interview-overview";
 import { Recorder } from "./recorder";
 import { SpokenQuestion } from "./spoken-question";
+import { VoiceButton, VoiceStatus } from "./voice-controls";
 
 export function Interview({
   exit,
@@ -14,119 +19,118 @@ export function Interview({
   exit: () => void;
   generated: (job: Job) => void;
 }) {
-  const [recording, setRecording] = useState(false);
   const {
+    interviewId,
     answers,
     question,
     phase,
     busy,
     error,
-    submitted,
     submit,
     start,
     retry,
   } = useInterview(generated);
+  const [heard, setHeard] = useState(-1);
+  const [leaving, setLeaving] = useState(false);
+  const index = answers.length;
+  const active = phase !== "prepare";
   return (
     <>
-      <InterviewSteps current={phase === "generating" ? 1 : 0} />
-      {phase === "prepare" ? (
-        <section className="sheet mx-auto w-full max-w-[42rem] p-8">
-          <h1 className="page-title mb-4">지금의 나부터 이야기해 볼까요?</h1>
-          <p className="text-muted-ink">
-            10개의 질문에 음성으로 답하면 세 가지 오디세이 플랜의 초안을
-            만들어요.
-          </p>
-          <ol className="my-6 list-decimal space-y-2 rounded-lg bg-paper py-4 pr-4 pl-9 text-sm">
-            <li>마이크 버튼으로 녹음을 시작하세요.</li>
-            <li>일시정지 후 이어서 녹음하거나 답변을 제출하세요.</li>
-            <li>
-              기존 플래너는 그대로 유지됩니다. 중단한 인터뷰는 이어할 수
-              없습니다.
-            </li>
-            <li>
-              녹음 원본은 서버에 영구 보관됩니다. 답변은 Cloudflare 음성 인식과
-              Ollama AI 생성에 사용됩니다.
-            </li>
-          </ol>
-          <button
-            className="control control-primary"
-            disabled={busy}
-            onClick={() => void start()}
-            type="button"
-          >
-            {busy ? "질문 생성 중…" : "인터뷰 시작"}
-          </button>
-        </section>
-      ) : phase === "interview" ? (
-        <>
-          <div className="mb-4 flex items-center justify-between gap-2">
-            <div>
-              <p className="font-semibold text-primary tabular-nums">
-                질문 {Math.min(answers.length + 1, 10)} / 10
-              </p>
-            </div>
-            <button className="control" type="button" onClick={exit}>
-              나가기
-            </button>
-          </div>
-          <div className="mb-6 flex gap-1" aria-hidden="true">
-            {[1, 2, 3, 4, 5, 6, 7, 8, 9, 10].map((step) => (
-              <span
-                key={step}
-                className={`h-1.5 flex-1 rounded-full ${step <= answers.length + 1 ? "bg-primary" : "bg-rule"}`}
-              />
-            ))}
-          </div>
-          {question ? (
-            <div className="grid gap-4 landscape:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
-              <SpokenQuestion
-                key={`question-${answers.length}`}
-                question={question}
-                recording={recording}
-              />
-              <Recorder
-                key={answers.length}
-                submit={submit}
-                busy={busy}
-                onRecordingChange={setRecording}
-              />
-            </div>
-          ) : (
-            <p className="mt-6" role="status">
-              {busy
-                ? "답변을 확인하고 있어요."
-                : "다음 단계를 다시 요청해주세요."}
-            </p>
-          )}
-        </>
-      ) : (
-        <section
-          className="sheet mx-auto w-full max-w-[42rem] p-8"
-          role="status"
-        >
-          <h1 className="page-title mb-4">세 플랜을 만들고 있어요</h1>
-          <p>
-            {submitted
-              ? "화면을 떠나도 생성 결과는 내 플래너 목록에서 확인할 수 있습니다."
-              : "생성 요청을 저장하고 있어요."}
-          </p>
-        </section>
-      )}
-      {error && (
-        <div
-          className="notice-error mx-auto mt-6 w-full max-w-[42rem]"
-          role="alert"
-        >
-          <p>{error}</p>
-          <button
-            className="control mt-3"
-            type="button"
-            disabled={busy}
-            onClick={() => void retry()}
-          >
-            다시 시도
-          </button>
+      <header className="flex min-h-[72px] flex-wrap items-center justify-between gap-2 border-b border-rule bg-sheet px-6 py-2">
+        <div className="flex items-center gap-4">
+          <Image
+            src="/ople-logo.svg"
+            alt="Ople"
+            width={74}
+            height={45}
+            loading="eager"
+          />
+          <span className="border-l border-rule pl-4 text-sm text-muted-ink">
+            음성 인터뷰
+          </span>
         </div>
+        <VoiceButton
+          alignEnd
+          icon={LogOut}
+          label="인터뷰 나가기"
+          onClick={() => (phase === "interview" ? setLeaving(true) : exit())}
+        />
+      </header>
+      <div className="mx-auto grid max-w-[1060px] items-start gap-8 px-6 py-8 landscape:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] landscape:gap-12 landscape:py-16">
+        <InterviewOverview
+          index={index}
+          active={active}
+          done={phase === "generating"}
+        />
+        <section
+          aria-label="인터뷰 진행"
+          className="sheet px-6 py-8 landscape:p-9"
+        >
+          {error ? (
+            <>
+              <h2 className="plan-title">질문을 준비하지 못했어요</h2>
+              <p role="alert" className="notice-error my-6">
+                {error}
+              </p>
+              <VoiceButton
+                icon={RotateCcw}
+                primary
+                label="다시 시도"
+                disabled={busy}
+                onClick={() => void retry()}
+              />
+            </>
+          ) : phase === "generating" ? (
+            <VoiceStatus
+              icon={BookOpen}
+              title="세 플랜을 만들고 있어요"
+              hint="열 가지 답변을 바탕으로 앞으로 5년의 초안을 그리고 있어요."
+            />
+          ) : phase === "prepare" && !busy ? (
+            <InterviewIntro start={() => void start()} />
+          ) : !question ? (
+            <VoiceStatus
+              icon={Headphones}
+              title={
+                index
+                  ? "다음 질문을 준비하고 있어요"
+                  : "첫 질문을 준비하고 있어요"
+              }
+              hint="준비되면 질문을 들려드릴게요."
+            />
+          ) : heard !== index ? (
+            <SpokenQuestion
+              key={index}
+              src={`/api/interview/${interviewId}/questions/${index}/audio`}
+              onEnd={() => setHeard(index)}
+              interrupted={leaving}
+            />
+          ) : (
+            <Recorder
+              key={index}
+              submit={submit}
+              busy={busy}
+              replay={() => setHeard(-1)}
+              interrupted={leaving}
+            />
+          )}
+        </section>
+      </div>
+      {leaving && (
+        <Modal title="인터뷰를 나갈까요?" close={() => setLeaving(false)}>
+          <p className="text-muted-ink">
+            나가면 이 인터뷰를 이어갈 수 없어요. 다음에는 첫 질문부터 시작해요.
+          </p>
+          <div className="mt-6 flex gap-2">
+            <VoiceButton
+              primary
+              icon={Play}
+              label="인터뷰 계속하기"
+              onClick={() => setLeaving(false)}
+            />
+            <VoiceButton icon={LogOut} label="인터뷰 나가기" onClick={exit} />
+          </div>
+        </Modal>
       )}
     </>
   );
