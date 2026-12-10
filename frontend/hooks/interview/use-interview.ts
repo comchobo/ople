@@ -18,9 +18,9 @@ export function useInterview(generated: (job: Job) => void) {
   const [error, setError] = useState("");
   const mounted = useRef(true);
   useEffect(() => {
-    setInterviewActive(!submitted);
+    setInterviewActive(phase === "interview" && !submitted);
     return () => setInterviewActive(false);
-  }, [submitted]);
+  }, [phase, submitted]);
   useEffect(() => {
     mounted.current = true;
     return () => {

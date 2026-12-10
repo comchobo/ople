@@ -98,7 +98,11 @@ export function useRecorder(
       setState("recording");
     } catch (cause) {
       stopMedia(stream.current);
-      setError((cause as Error).message);
+      setError(
+        (cause as Error).name === "NotAllowedError"
+          ? "마이크를 사용할 수 없어요. 브라우저에서 마이크 사용을 허용한 뒤 다시 시도해 주세요."
+          : (cause as Error).message,
+      );
     } finally {
       if (mounted.current) setStarting(false);
     }
