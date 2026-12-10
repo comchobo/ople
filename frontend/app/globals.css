@@ -76,6 +76,10 @@
   .control-quiet {
     @apply border-transparent bg-transparent hover:bg-paper;
   }
+  .ink-tool {
+    @apply relative inline-flex size-11 shrink-0 items-center justify-center rounded-lg text-ink enabled:cursor-pointer enabled:not-aria-pressed:hover:bg-paper aria-pressed:bg-apricot aria-pressed:text-primary disabled:text-muted-ink/35 motion-safe:transition-colors motion-safe:duration-100;
+    @apply aria-pressed:after:absolute aria-pressed:after:bottom-1 aria-pressed:after:size-1 aria-pressed:after:rounded-full aria-pressed:after:bg-current;
+  }
   .field {
     @apply min-h-11 w-full rounded-lg border border-control-border bg-sheet px-3 py-2 text-base text-ink placeholder:text-muted-ink;
   }
