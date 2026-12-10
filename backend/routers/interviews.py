@@ -1,11 +1,13 @@
 from typing import Annotated
 from uuid import UUID
 
-from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, UploadFile
+from fastapi import APIRouter, BackgroundTasks, File, Form, HTTPException, Response, UploadFile
 
+from models.recordings import InterviewQuestion
 from routers.dependencies import DB, CurrentUser
 from routers.generations import job_info
 from schemas.interviews import Interview
+from services.external.speech import speak_question
 from services.interview import questions, summaries
 from services.planner import generations
 from services.recording import uploads
@@ -21,6 +23,18 @@ def question(body: Interview, user: CurrentUser, db: DB):
 @router.post("/summary")
 def summary(body: Interview, user: CurrentUser, db: DB):
     return summaries.summarize(db, user, body)
+
+
+@router.get("/{interview_id}/questions/{index}/audio")
+def question_audio(interview_id: str, index: int, user: CurrentUser, db: DB):
+    stored = db.get(InterviewQuestion, (user.id, interview_id, index))
+    if not stored:
+        raise HTTPException(404, "질문을 찾을 수 없습니다.")
+    return Response(
+        speak_question(stored.text),
+        media_type="audio/mpeg",
+        headers={"Cache-Control": "private, no-store"},
+    )
 
 
 @router.post("/recording")

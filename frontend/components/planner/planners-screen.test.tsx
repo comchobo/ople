@@ -157,7 +157,8 @@ it("홈에서 시작하면 인증된 사용자는 인터뷰로 이동한다", as
   await user.click(await screen.findByRole("button", { name: "인터뷰 시작" }));
   expect(
     await screen.findByRole("heading", {
-      name: "지금의 나부터 이야기해 볼까요?",
+      name: "음성 인터뷰",
+      level: 2,
     }),
   ).toBeVisible();
 });
@@ -198,7 +199,8 @@ it.each(["/", "/planners/new"])(
     await user.click(dialog.getByRole("button", { name: "로그인" }));
     expect(
       await screen.findByRole("heading", {
-        name: "지금의 나부터 이야기해 볼까요?",
+        name: "음성 인터뷰",
+        level: 2,
       }),
     ).toBeVisible();
     expect(fetcher.mock.calls.map(([path]) => path)).toEqual([
