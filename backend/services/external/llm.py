@@ -4,10 +4,11 @@ import httpx
 from pydantic import BaseModel, ValidationError
 
 from services.external.exceptions import ProviderError
+from services.external.http import provider_client
 from utils.env import required
 
 
-def llm_json[T: BaseModel](schema: type[T], instruction: str, context: dict) -> T:
+async def llm_json[T: BaseModel](schema: type[T], instruction: str, context: dict) -> T:
     messages = [
         {
             "role": "system",
@@ -23,9 +24,9 @@ def llm_json[T: BaseModel](schema: type[T], instruction: str, context: dict) -> 
         {"role": "user", "content": json.dumps(context, ensure_ascii=False)},
     ]
     try:
-        with httpx.Client(timeout=httpx.Timeout(240, connect=15)) as client:
+        async with provider_client(timeout=httpx.Timeout(240, connect=15)) as client:
             for attempt in range(3):
-                response = client.post(
+                response = await client.post(
                     "https://ollama.com/api/chat",
                     headers={"Authorization": f"Bearer {required('OLLAMA_API_KEY')}"},
                     json={

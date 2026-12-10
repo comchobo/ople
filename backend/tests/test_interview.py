@@ -1,4 +1,4 @@
-from unittest.mock import Mock
+from unittest.mock import AsyncMock
 
 import pytest
 from fastapi import HTTPException
@@ -9,6 +9,7 @@ from schemas.interviews import Answer, Interview
 from services.interview import questions, summaries
 
 
+@pytest.mark.anyio
 @pytest.mark.parametrize(
     "module,action,count", [(questions, "next_question", 1), (summaries, "summarize", 10)]
 )
@@ -16,12 +17,12 @@ from services.interview import questions, summaries
     "field,value,status",
     [("user_id", "other", 404), ("interview_id", "other", 400), ("question_index", 9, 400)],
 )
-def test_interview_operations_reject_mismatched_recordings_before_calling_llm(
+async def test_interview_operations_reject_mismatched_recordings_before_calling_llm(
     db, monkeypatch, module, action, count, field, value, status
 ):
     user = User(email="interview@example.com", name="인터뷰")
     db.add(user)
-    db.commit()
+    await db.commit()
     answers = []
     recordings = []
     for index in range(count):
@@ -33,17 +34,18 @@ def test_interview_operations_reject_mismatched_recordings_before_calling_llm(
             content_type="audio/webm",
         )
         db.add(recording)
-        db.flush()
+        await db.flush()
         recordings.append(recording)
         answers.append(Answer(question="질문", answer="답변", recording_id=recording.id))
     setattr(recordings[0], field, value)
     db.add(recordings[0])
-    db.commit()
-    llm = Mock()
+    await db.commit()
+    llm = AsyncMock()
     monkeypatch.setattr(module, "llm_json", llm)
 
+    interview = Interview(interview_id="interview", answers=answers)
     with pytest.raises(HTTPException) as error:
-        getattr(module, action)(db, user, Interview(interview_id="interview", answers=answers))
+        await getattr(module, action)(db, user, interview)
 
     assert error.value.status_code == status
     llm.assert_not_called()

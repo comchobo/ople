@@ -1,7 +1,9 @@
+import asyncio
 from datetime import timedelta
 from urllib.parse import urlsplit
 
-from sqlmodel import Session, select
+from sqlmodel import select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from config import origin
 from db import engine
@@ -9,7 +11,7 @@ from models.generations import Generation
 from models.planners import Planner
 from models.users import User
 from schemas.planners import KINDS, DraftPlans
-from services.auth.passwords import check_password, hasher
+from services.auth.passwords import check_password, hash_password
 from utils.clock import now
 
 DEV_EMAIL = "dev@dev.com"
@@ -176,25 +178,25 @@ def build_plans(prefix: str, specs) -> list[dict]:
     return DraftPlans.model_validate({"plans": plans}).model_dump()["plans"]
 
 
-def ensure_dev_data(db: Session) -> tuple[int, int]:
-    user = db.exec(select(User).where(User.email == DEV_EMAIL)).first()
+async def ensure_dev_data(db: AsyncSession) -> tuple[int, int]:
+    user = (await db.exec(select(User).where(User.email == DEV_EMAIL))).first()
     if user is None:
-        user = User(email=DEV_EMAIL, name=DEV_NAME, password_hash=hasher.hash(DEV_PASSWORD))
+        user = User(email=DEV_EMAIL, name=DEV_NAME, password_hash=await hash_password(DEV_PASSWORD))
         db.add(user)
-        db.flush()
+        await db.flush()
     else:
         if user.name != DEV_NAME:
             user.name = DEV_NAME
             db.add(user)
-        if not check_password(user.password_hash, DEV_PASSWORD):
-            user.password_hash = hasher.hash(DEV_PASSWORD)
+        if not await check_password(user.password_hash, DEV_PASSWORD):
+            user.password_hash = await hash_password(DEV_PASSWORD)
             db.add(user)
 
     base = now()
     created_planners = 0
     for index, (name, specs) in enumerate(PLANNER_SPECS):
         planner_id = PLANNER_IDS[index]
-        if db.get(Planner, planner_id) is None:
+        if await db.get(Planner, planner_id) is None:
             created_at = base - timedelta(days=len(PLANNER_SPECS) - index)
             db.add(
                 Planner(
@@ -213,7 +215,7 @@ def ensure_dev_data(db: Session) -> tuple[int, int]:
         zip(GENERATION_IDS, GENERATION_SPECS, strict=True)
     ):
         status, summary, error, planner_id = spec
-        if db.get(Generation, generation_id) is None:
+        if await db.get(Generation, generation_id) is None:
             created_at = base - timedelta(hours=index * 6)
             db.add(
                 Generation(
@@ -232,18 +234,21 @@ def ensure_dev_data(db: Session) -> tuple[int, int]:
                 )
             )
             created_generations += 1
-    db.commit()
+    await db.commit()
     return created_planners, created_generations
 
 
-def main() -> None:
+async def main() -> None:
     if urlsplit(origin()).scheme == "https":
         print("https APP_ORIGIN detected; skipping development data seed.")
         return
-    with Session(engine, expire_on_commit=False) as db:
-        planners, generations = ensure_dev_data(db)
+    try:
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            planners, generations = await ensure_dev_data(db)
+    finally:
+        await engine.dispose()
     print(f"Development data ready: {planners} planners and {generations} generations created.")
 
 
 if __name__ == "__main__":
-    main()
+    asyncio.run(main())

@@ -1,12 +1,21 @@
 import base64
+import json
 
 import httpx
+from anyio import to_thread
 
 from services.external.exceptions import ProviderError
+from services.external.http import provider_client
 from utils.env import required
 
 
-def transcribe(audio: bytes, content_type: str) -> str:
+def _whisper_payload(audio: bytes) -> bytes:
+    return json.dumps(
+        {"audio": base64.b64encode(audio).decode(), "language": "ko", "task": "transcribe"}
+    ).encode()
+
+
+async def transcribe(audio: bytes, content_type: str) -> str:
     model = required("CLOUDFLARE_STT_MODEL")
     url = (
         "https://api.cloudflare.com/client/v4/accounts/"
@@ -14,19 +23,15 @@ def transcribe(audio: bytes, content_type: str) -> str:
     )
     headers = {"Authorization": f"Bearer {required('CLOUDFLARE_API_TOKEN')}"}
     try:
-        with httpx.Client(timeout=120) as client:
+        async with provider_client(timeout=120) as client:
             if "whisper-large-v3-turbo" in model:
-                response = client.post(
+                response = await client.post(
                     url,
-                    headers=headers,
-                    json={
-                        "audio": base64.b64encode(audio).decode(),
-                        "language": "ko",
-                        "task": "transcribe",
-                    },
+                    headers={**headers, "Content-Type": "application/json"},
+                    content=await to_thread.run_sync(_whisper_payload, audio),
                 )
             else:
-                response = client.post(
+                response = await client.post(
                     url, headers={**headers, "Content-Type": content_type}, content=audio
                 )
         response.raise_for_status()

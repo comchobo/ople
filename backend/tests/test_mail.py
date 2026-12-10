@@ -1,10 +1,14 @@
+from types import SimpleNamespace
+
 import boto3
+import pytest
 from botocore.stub import Stubber
 
 from services.external import email as mail
 
 
-def test_signup_code_is_sent_through_ses_with_expected_recipient_and_content(monkeypatch):
+@pytest.mark.anyio
+async def test_signup_code_is_sent_through_ses_with_expected_recipient_and_content(monkeypatch):
     monkeypatch.setenv("AWS_REGION", "ap-northeast-2")
     monkeypatch.setenv("SES_FROM_EMAIL", "noreply@example.com")
     client = boto3.client(
@@ -38,7 +42,7 @@ def test_signup_code_is_sent_through_ses_with_expected_recipient_and_content(mon
         assert service == "sesv2" and region_name == "ap-northeast-2"
         return client
 
-    monkeypatch.setattr(mail.boto3, "client", ses_client)
+    monkeypatch.setattr(mail, "Session", lambda: SimpleNamespace(client=ses_client))
     with stub:
-        mail.send_code("hello@example.com", "012345")
+        await mail.send_code("hello@example.com", "012345")
         stub.assert_no_pending_responses()

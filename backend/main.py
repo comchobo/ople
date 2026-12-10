@@ -4,6 +4,7 @@ from fastapi import FastAPI, Request
 from fastapi.responses import JSONResponse
 
 from config import origin
+from db import engine
 from routers.api import router
 from services.external.exceptions import ProviderError
 from services.planner.generations import recover_interrupted
@@ -11,8 +12,11 @@ from services.planner.generations import recover_interrupted
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
-    recover_interrupted()
-    yield
+    try:
+        await recover_interrupted()
+        yield
+    finally:
+        await engine.dispose()
 
 
 app = FastAPI(lifespan=lifespan)

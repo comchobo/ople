@@ -3,7 +3,8 @@ from uuid import UUID
 from fastapi import HTTPException
 from sqlalchemy import update
 from sqlalchemy.exc import IntegrityError
-from sqlmodel import Session, col, select
+from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from db import engine
 from models.generations import Generation
@@ -20,18 +21,20 @@ from utils.clock import now
 from utils.ids import uid
 
 
-def list_jobs(db: Session, user_id: str):
-    return db.exec(
-        select(Generation)
-        .where(Generation.user_id == user_id)
-        .order_by(col(Generation.created_at).desc())
+async def list_jobs(db: AsyncSession, user_id: str):
+    return (
+        await db.exec(
+            select(Generation)
+            .where(Generation.user_id == user_id)
+            .order_by(col(Generation.created_at).desc())
+        )
     ).all()
 
 
-def accepted_answers(db: Session, user_id: str, interview_id: str, ids: list[str]):
+async def accepted_answers(db: AsyncSession, user_id: str, interview_id: str, ids: list[str]):
     answers = []
     for index, recording_id in enumerate(ids):
-        item = owned(db, Recording, recording_id, user_id)
+        item = await owned(db, Recording, recording_id, user_id)
         if (
             item.interview_id != interview_id
             or item.question_index != index
@@ -43,10 +46,12 @@ def accepted_answers(db: Session, user_id: str, interview_id: str, ids: list[str
     return answers
 
 
-def finish_interview(db: Session, user: User, job_id: str, item: Recording, answers: list[Answer]):
+async def finish_interview(
+    db: AsyncSession, user: User, job_id: str, item: Recording, answers: list[Answer]
+):
     if not item.question or not item.transcript:
         raise HTTPException(400, "마지막 답변을 확인할 수 없습니다.")
-    job = create_job(
+    job = await create_job(
         db,
         user,
         job_id,
@@ -58,12 +63,12 @@ def finish_interview(db: Session, user: User, job_id: str, item: Recording, answ
             ],
         ),
     )
-    db.commit()
+    await db.commit()
     return job
 
 
-def recorded_completion(db: Session, user_id: str, job_id: str, interview_id: str):
-    job = db.get(Generation, job_id)
+async def recorded_completion(db: AsyncSession, user_id: str, job_id: str, interview_id: str):
+    job = await db.get(Generation, job_id)
     if not job:
         return None
     if job.user_id != user_id or job.payload.get("interview_id") != interview_id:
@@ -72,29 +77,33 @@ def recorded_completion(db: Session, user_id: str, job_id: str, interview_id: st
     return job, final["recording_id"], final["answer"]
 
 
-def create_job(db: Session, user: User, job_id: str, body: Generate):
+async def create_job(db: AsyncSession, user: User, job_id: str, body: Generate):
     try:
         UUID(job_id)
     except ValueError:
         raise HTTPException(400, "올바르지 않은 작업 ID입니다.") from None
-    job = db.get(Generation, job_id)
+    user_id = user.id
+    job = await db.get(Generation, job_id)
     if job:
-        return owned(db, Generation, job_id, user.id)
-    validate_recordings(db, user, body)
-    job = Generation(id=job_id, user_id=user.id, payload=body.model_dump(exclude_none=True))
+        job = await owned(db, Generation, job_id, user_id)
+        await db.commit()
+        return job
+    await validate_recordings(db, user, body)
+    job = Generation(id=job_id, user_id=user_id, payload=body.model_dump(exclude_none=True))
     db.add(job)
     try:
-        db.commit()
+        await db.commit()
     except IntegrityError:
-        db.rollback()
-        job = owned(db, Generation, job_id, user.id)
+        await db.rollback()
+        job = await owned(db, Generation, job_id, user_id)
+        await db.commit()
     return job
 
 
-def recover_interrupted():
+async def recover_interrupted():
     # A terminated API request is retried explicitly; never silently re-run the LLM.
-    with engine.begin() as connection:
-        connection.execute(
+    async with engine.begin() as connection:
+        await connection.execute(
             update(Generation)
             .where(col(Generation.status).in_(("pending", "running")))
             .values(
@@ -105,8 +114,8 @@ def recover_interrupted():
         )
 
 
-def generate_plans(payload: dict) -> DraftPlans:
-    return llm_json(
+async def generate_plans(payload: dict) -> DraftPlans:
+    return await llm_json(
         DraftPlans,
         (
             f"서로 다른 5년 계획 3개를 생성하세요. kind는 순서대로 {KINDS}입니다. "
@@ -124,9 +133,11 @@ def generate_plans(payload: dict) -> DraftPlans:
     )
 
 
-def run_generation(job_id: str, user_id: str):
-    with Session(engine, expire_on_commit=False) as db:
-        job = db.exec(select(Generation).where(Generation.id == job_id).with_for_update()).first()
+async def run_generation(job_id: str, user_id: str):
+    async with AsyncSession(engine, expire_on_commit=False) as db:
+        job = (
+            await db.exec(select(Generation).where(Generation.id == job_id).with_for_update())
+        ).first()
         if not job or job.user_id != user_id:
             raise HTTPException(404, "작업을 찾을 수 없습니다.")
         if job.status in ("running", "completed"):
@@ -136,32 +147,36 @@ def run_generation(job_id: str, user_id: str):
         job.updated_at = now()
         payload = job.payload
         db.add(job)
-        db.commit()
+        await db.commit()
     try:
-        result = generate_plans(payload)
+        result = await generate_plans(payload)
         plans = result.model_dump(exclude_none=True)["plans"]
         for plan in plans:
             plan["scores"] = {}
             plan.pop("ink", None)
-        with Session(engine, expire_on_commit=False) as db:
-            job = db.exec(select(Generation).where(Generation.id == job_id).with_for_update()).one()
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            job = (
+                await db.exec(select(Generation).where(Generation.id == job_id).with_for_update())
+            ).one()
             if job.attempt != attempt or job.status != "running":
                 return job
             planner = Planner(user_id=user_id, name="새 플래너", plans=plans)
             db.add(planner)
-            db.flush()
+            await db.flush()
             job.planner_id, job.status = planner.id, "completed"
             job.updated_at = now()
             db.add(job)
-            db.commit()
+            await db.commit()
             return job
     except Exception:
-        with Session(engine, expire_on_commit=False) as db:
-            job = db.exec(select(Generation).where(Generation.id == job_id).with_for_update()).one()
+        async with AsyncSession(engine, expire_on_commit=False) as db:
+            job = (
+                await db.exec(select(Generation).where(Generation.id == job_id).with_for_update())
+            ).one()
             if job.attempt == attempt and job.status == "running":
                 job.status = "failed"
                 job.error = "플랜 생성에 실패했습니다. 다시 시도해주세요."
                 job.updated_at = now()
                 db.add(job)
-                db.commit()
+                await db.commit()
             return job

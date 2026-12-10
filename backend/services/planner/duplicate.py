@@ -1,10 +1,14 @@
-from copy import deepcopy
+import json
+from typing import cast
 
 from fastapi import HTTPException
+from sqlalchemy import insert
 from sqlalchemy.exc import DBAPIError, IntegrityError, SQLAlchemyError
-from sqlmodel import Session, col, select
+from sqlmodel import col, select
+from sqlmodel.ext.asyncio.session import AsyncSession
 
 from models.planners import Planner
+from services.planner.plan_data import bind_plans, plan_text, process_plans
 from utils.clock import now
 from utils.ids import uid
 
@@ -35,65 +39,82 @@ def _commit_rejected(exc: Exception) -> bool:
     )
 
 
-def _rollback(db: Session):
+async def _rollback(db: AsyncSession):
     try:
-        db.rollback()
+        await db.rollback()
     except SQLAlchemyError:
         # A broken connection cannot be reused. Cleanup does not settle a lost COMMIT.
-        db.invalidate()
+        await db.invalidate()
 
 
-def duplicate_planner(db: Session, user_id: str, planner_id: str, name: str | None):
+def _prepare_copy(user_id: str, name: str | None, source_name: str, source_plans: str):
+    plans = json.loads(source_plans)
+    for plan in plans:
+        ids = {}
+        for piece in plan["pieces"]:
+            old = piece["id"]
+            piece["id"] = uid()
+            ids[old] = piece["id"]
+        ink = plan.get("ink") or {}
+        for anchor in [*ink.get("erased_draft", []), *(ink.get("anchors") or [])]:
+            if not anchor:
+                continue
+            block = anchor["block"]
+            if block.startswith("piece:"):
+                marker, sep, key = block.removeprefix("piece:").partition(":")
+                old_id, field_sep, field = key.rpartition(":")
+                if sep and field_sep and old_id in ids:
+                    anchor["block"] = f"piece:{marker}:{ids[old_id]}:{field}"
+    timestamp = now()
+    suffix = "(사본)"
+    copy = Planner(
+        user_id=user_id,
+        name=name or source_name[: 100 - len(suffix)] + suffix,
+        plans=plans,
+        created_at=timestamp,
+        updated_at=timestamp,
+        is_favorite=False,
+    )
+    return copy, json.dumps(plans, ensure_ascii=False)
+
+
+def _serialize_copy(copy: Planner):
+    return copy.model_dump_json().encode()
+
+
+async def duplicate_planner(db: AsyncSession, user_id: str, planner_id: str, name: str | None):
     try:
-        source = db.exec(
-            select(col(Planner.name), col(Planner.plans)).where(
-                Planner.id == planner_id, Planner.user_id == user_id
+        # Fetch and bind JSON as text so the driver doesn't run large codecs on the loop.
+        source = (
+            await db.exec(
+                select(col(Planner.name), plan_text).where(
+                    Planner.id == planner_id, Planner.user_id == user_id
+                )
             )
         ).one_or_none()
         if source is None:
             raise HTTPException(404, "항목을 찾을 수 없습니다.")
         source_name, source_plans = source
-        plans = deepcopy(source_plans)
-        for plan in plans:
-            ids = {}
-            for piece in plan["pieces"]:
-                old = piece["id"]
-                piece["id"] = uid()
-                ids[old] = piece["id"]
-            ink = plan.get("ink") or {}
-            for anchor in [*ink.get("erased_draft", []), *(ink.get("anchors") or [])]:
-                if not anchor:
-                    continue
-                block = anchor["block"]
-                if block.startswith("piece:"):
-                    marker, sep, key = block.removeprefix("piece:").partition(":")
-                    old_id, field_sep, field = key.rpartition(":")
-                    if sep and field_sep and old_id in ids:
-                        anchor["block"] = f"piece:{marker}:{ids[old_id]}:{field}"
-        timestamp = now()
-        suffix = "(사본)"
-        copy = Planner(
-            user_id=user_id,
-            name=name or source_name[: 100 - len(suffix)] + suffix,
-            plans=plans,
-            created_at=timestamp,
-            updated_at=timestamp,
-            is_favorite=False,
+        copy, encoded = await process_plans(
+            _prepare_copy, user_id, name, source_name, cast(str, source_plans)
         )
-        db.add(copy)
-        db.flush()
-        response = copy.model_dump_json()
+        await db.exec(
+            insert(Planner).values(
+                **copy.model_dump(exclude={"plans"}), plans=bind_plans(db, encoded)
+            )
+        )
+        response = await process_plans(_serialize_copy, copy)
     except HTTPException:
-        _rollback(db)
+        await _rollback(db)
         raise
     except Exception as exc:
-        _rollback(db)
+        await _rollback(db)
         raise DuplicateFailed from exc
 
     try:
-        db.commit()
+        await db.commit()
     except Exception as exc:
-        _rollback(db)
+        await _rollback(db)
         if _commit_rejected(exc):
             raise DuplicateFailed from exc
         raise DuplicateOutcomeUnknown from exc
