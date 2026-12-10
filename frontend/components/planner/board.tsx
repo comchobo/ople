@@ -1,10 +1,10 @@
 "use client";
+import { ArrowLeft, Check, Download, Pencil, Plus } from "lucide-react";
 import { useState } from "react";
 import type { Plan, Planner } from "@/api/core";
 import { planNames } from "@/hooks/planner/plan-names";
 import { useTimelineExport } from "@/hooks/planner/use-timeline-export";
 import { PlanCanvas } from "./plan-canvas";
-import { RatingEditor } from "./rating-editor";
 import { WorksheetView } from "./worksheet-view";
 
 export function Board({
@@ -19,8 +19,7 @@ export function Board({
   create: () => void;
 }) {
   const [active, select] = useState(0),
-    [editing, edit] = useState(false),
-    [rating, rate] = useState(false);
+    [editing, edit] = useState(false);
   const { download, error, exporting } = useTimelineExport();
   const [exportPlan, setExportPlan] = useState<number | null>(null);
   const plan = planner.plans[active];
@@ -34,20 +33,27 @@ export function Board({
   function open(index: number) {
     select(index);
     edit(false);
-    rate(false);
   }
   return (
     <>
       <div className="flex justify-between">
-        <button type="button" className="control control-quiet" onClick={list}>
-          ← 내 플래너
+        <button
+          type="button"
+          aria-label="내 플래너"
+          title="내 플래너"
+          className="control control-quiet size-11 p-0"
+          onClick={list}
+        >
+          <ArrowLeft aria-hidden="true" size={20} />
         </button>
         <button
           type="button"
-          className="control control-quiet"
+          className="control control-quiet size-11 p-0"
+          aria-label="새 인터뷰"
+          title="새 인터뷰"
           onClick={create}
         >
-          ＋ 새 인터뷰
+          <Plus aria-hidden="true" size={20} />
         </button>
       </div>
       <header className="my-5 flex flex-wrap items-end justify-between gap-4">
@@ -56,14 +62,17 @@ export function Board({
           <div>
             <button
               type="button"
-              className="control"
+              className="control size-11 p-0"
+              aria-label={exporting ? "이미지 생성 중…" : "플랜 PNG 저장"}
+              title="플랜 PNG 저장"
+              aria-busy={exporting}
               disabled={exporting}
               onClick={() => {
                 setExportPlan(active);
                 void download(plan, `${planner.name}-${planNames[active]}`);
               }}
             >
-              {exporting ? "이미지 생성 중…" : "플랜 PNG 저장"}
+              <Download size={20} aria-hidden="true" />
             </button>
             {error && exportPlan === active && (
               <p role="alert" className="notice-error mt-2">
@@ -71,21 +80,18 @@ export function Board({
               </p>
             )}
           </div>
-          {editing && (
-            <button
-              type="button"
-              className="control"
-              onClick={() => rate(true)}
-            >
-              대시보드 평가
-            </button>
-          )}
           <button
             type="button"
-            className="control control-primary"
+            className="control control-primary size-11 p-0"
+            aria-label={editing ? "편집 완료" : "플랜 편집"}
+            title={editing ? "편집 완료" : "플랜 편집"}
             onClick={() => edit(!editing)}
           >
-            {editing ? "편집 완료" : "플랜 편집"}
+            {editing ? (
+              <Check size={20} aria-hidden="true" />
+            ) : (
+              <Pencil size={20} aria-hidden="true" />
+            )}
           </button>
         </div>
       </header>
@@ -138,16 +144,6 @@ export function Board({
           <WorksheetView plan={plan} />
         )}
       </section>
-      {rating && (
-        <RatingEditor
-          plan={plan}
-          close={() => rate(false)}
-          save={(scores) => {
-            update({ scores });
-            rate(false);
-          }}
-        />
-      )}
     </>
   );
 }

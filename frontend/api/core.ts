@@ -13,13 +13,24 @@ export type Piece = {
 export type ScoreKey = "resources" | "appeal" | "confidence" | "coherence";
 export type InkPoint = { x: number; y: number; pressure: number };
 export type InkStroke = InkPoint[];
-export type DraftErase = { block: string; path: InkStroke };
-export type StrokeAnchor = { block: string; top: number };
+export type InkLettering = {
+  text: string;
+  style: "title" | "body" | "label";
+  x: number;
+  y: number;
+};
 export type PlanInk = {
-  layout?: 2;
+  layout: 3;
   strokes: InkStroke[];
-  erased_draft: DraftErase[];
-  anchors?: (StrokeAnchor | null)[];
+  lettering?: InkLettering[];
+  timelineTop: number;
+  timelineBottom: number;
+  questionRules: number[];
+};
+type LegacyInk = {
+  layout?: 1 | 2;
+  strokes: InkStroke[];
+  erased_draft: { block: string; path: InkStroke }[];
 };
 export type Plan = {
   kind: string;
@@ -28,7 +39,7 @@ export type Plan = {
   scores: Partial<Record<ScoreKey, number>>;
   pieces: Piece[];
   questions?: string[];
-  ink?: PlanInk | null;
+  ink?: PlanInk | LegacyInk | null;
 };
 export type Planner = {
   id: string;

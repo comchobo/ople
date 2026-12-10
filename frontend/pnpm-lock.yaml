@@ -20,6 +20,9 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      skeleton-tracing-js:
+        specifier: 1.0.4
+        version: 1.0.4
     devDependencies:
       '@biomejs/biome':
         specifier: 2.6.4
@@ -1150,6 +1153,9 @@ packages:
   sisteransi@1.0.5:
     resolution: {integrity: sha512-bLGGlR1QxBcynn2d5YmDX4MGjlZvy2MRBDRNHLJ8VI6l6+9FUiyTFNJ0IveOSP0bcXgVDPRcfGqA0pjaqUpfVg==}
 
+  skeleton-tracing-js@1.0.4:
+    resolution: {integrity: sha512-fn2LYYTCiTW8fIRQx1GBT24cUR1wTyRTx9CmFLVgahZndgILnxCo+15NlSWAZW6mLo3xX9a8xeWbgUaajofbFg==}
+
   source-map-js@1.2.2:
     resolution: {integrity: sha512-KGj/8Y43x35aZVDtt+J4mK1hoLGHULMYfSkODJNQjNDC3oW1PqPoxMwo0pLUsWM/UEGzON/NxeHywEfNXNP3Vw==}
     engines: {node: '>=0.10.0'}
@@ -2228,6 +2234,8 @@ snapshots:
     optional: true
 
   sisteransi@1.0.5: {}
+
+  skeleton-tracing-js@1.0.4: {}
 
   source-map-js@1.2.2: {}
 
