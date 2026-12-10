@@ -1,8 +1,9 @@
 "use client";
 
-import { Eraser, Redo2, Undo2 } from "lucide-react";
+import { Eraser, Redo2, Search, Undo2 } from "lucide-react";
 import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { InkPoint, InkStroke, Plan, PlanInk } from "@/api/core";
+import { usePaperNavigation } from "@/hooks/planner/use-paper-navigation";
 import {
   boundsOf,
   loadPaperFonts,
@@ -54,18 +55,12 @@ export function PlanCanvas({
     painted: number;
     removed: InkStroke[];
   } | null>(null);
-  const pan = useRef<{
-    id: number;
-    x: number;
-    y: number;
-    left: number;
-    top: number;
-  } | null>(null);
+  const navigation = usePaperNavigation(canvas);
+  const [paperHeight, setPaperHeight] = useState<number>();
   const frame = useRef(0);
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
   const [erasing, setErasing] = useState(false),
-    [weight, setWeight] = useState(1),
-    [zoom, setZoom] = useState(100);
+    [weight, setWeight] = useState(1);
   const [undo, setUndo] = useState<PlanInk[]>([]),
     [redo, setRedo] = useState<PlanInk[]>([]);
   const [error, setError] = useState("");
@@ -74,8 +69,10 @@ export function PlanCanvas({
     let active = true;
     void loadPaperFonts(plan)
       .then(() => {
-        if (active && canvas.current && !gesture.current)
+        if (active && canvas.current && !gesture.current) {
           paper.current = paintPaper(canvas.current, plan);
+          setPaperHeight(paper.current.height);
+        }
       })
       .catch(() => {
         if (active) {
@@ -106,15 +103,7 @@ export function PlanCanvas({
   }
 
   function draw(e: PointerEvent<HTMLCanvasElement>) {
-    const target = e.currentTarget,
-      scroll = target.parentElement;
-    if (pan.current?.id === e.pointerId && scroll) {
-      scroll.scrollTo(
-        pan.current.left + pan.current.x - e.clientX,
-        pan.current.top + pan.current.y - e.clientY,
-      );
-      return;
-    }
+    const target = e.currentTarget;
     const g = gesture.current;
     if (!g || g.id !== e.pointerId || !paper.current || e.pointerType !== "pen")
       return;
@@ -180,7 +169,6 @@ export function PlanCanvas({
       });
   }
   function finish(e: PointerEvent<HTMLCanvasElement>, commit: boolean) {
-    if (pan.current?.id === e.pointerId) pan.current = null;
     const g = gesture.current;
     if (!g || g.id !== e.pointerId) return;
     gesture.current = null;
@@ -291,77 +279,79 @@ export function PlanCanvas({
             <Redo2 size={21} strokeWidth={1.8} aria-hidden="true" />
           </button>
         </fieldset>
-        <label className="ml-auto flex min-h-11 items-center gap-2 text-sm tabular-nums">
-          확대 {zoom}%
-          <input
-            className="min-h-11 w-24"
-            type="range"
-            min={50}
-            max={150}
-            step={10}
-            value={zoom}
-            onChange={(e) => setZoom(Number(e.target.value))}
-          />
-        </label>
       </fieldset>
       <p className="mb-3 text-sm text-muted-ink">
-        펜으로 쓰고, 손가락으로 종이를 이동하세요.
+        펜으로 쓰고, 한 손가락으로 이동하세요. 두 손가락을 벌리거나 오므리면
+        배율이 바뀌어요.
       </p>
       {error && (
         <p role="alert" className="notice-error mb-3">
           {error}
         </p>
       )}
-      <div className="sheet max-h-[75dvh] overflow-auto">
-        <canvas
-          ref={canvas}
-          aria-label={`${plan.title} 편집 캔버스`}
-          className="mx-auto block max-w-none touch-none"
-          style={{ width: `${zoom}%`, minWidth: `${(640 * zoom) / 100}px` }}
-          onPointerDown={(e) => {
-            if (gesture.current || !paper.current) return;
-            const target = e.currentTarget,
-              scroll = target.parentElement;
-            if (e.pointerType === "touch" && scroll && e.isPrimary) {
-              pan.current = {
-                id: e.pointerId,
-                x: e.clientX,
-                y: e.clientY,
-                left: scroll.scrollLeft,
-                top: scroll.scrollTop,
-              };
-              target.setPointerCapture(e.pointerId);
-              return;
-            }
-            if (e.pointerType !== "pen" || (e.button !== 0 && e.button !== 5))
-              return;
-            pan.current = null;
-            const before = paper.current.ink,
-              path: InkStroke = [],
-              erase = erasing || e.button === 5;
-            const strokes = sheetPaths(before);
-            gesture.current = {
-              id: e.pointerId,
-              before,
-              path,
-              erase,
-              painted: 0,
-              removed: [],
-              ink: {
-                ...before,
-                lettering: undefined,
-                strokes: erase ? strokes : [...strokes, path],
-              },
-            };
-            e.preventDefault();
-            target.setPointerCapture(e.pointerId);
-            draw(e);
+      <div className="sheet relative overflow-hidden">
+        <div
+          ref={navigation.viewport}
+          className="max-h-[75dvh] w-full touch-none overflow-auto overscroll-contain"
+          style={{
+            aspectRatio: `${paperWidth} / ${paperHeight ?? paperWidth}`,
           }}
-          onPointerMove={draw}
-          onPointerUp={(e) => finish(e, true)}
-          onPointerCancel={(e) => finish(e, false)}
-          onLostPointerCapture={(e) => finish(e, false)}
-        />
+          onPointerDown={(e) => {
+            if (!gesture.current) navigation.start(e);
+          }}
+          onPointerMove={navigation.move}
+          onPointerUp={navigation.end}
+          onPointerCancel={navigation.end}
+          onLostPointerCapture={navigation.end}
+        >
+          <canvas
+            ref={canvas}
+            aria-label={`${plan.title} 편집 캔버스`}
+            className="mx-auto block w-full max-w-none"
+            onPointerDown={(e) => {
+              if (gesture.current || !paper.current) return;
+              const target = e.currentTarget;
+              if (e.pointerType !== "pen" || (e.button !== 0 && e.button !== 5))
+                return;
+              navigation.cancelTouches();
+              const before = paper.current.ink,
+                path: InkStroke = [],
+                erase = erasing || e.button === 5;
+              const strokes = sheetPaths(before);
+              gesture.current = {
+                id: e.pointerId,
+                before,
+                path,
+                erase,
+                painted: 0,
+                removed: [],
+                ink: {
+                  ...before,
+                  lettering: undefined,
+                  strokes: erase ? strokes : [...strokes, path],
+                },
+              };
+              e.preventDefault();
+              target.setPointerCapture(e.pointerId);
+              draw(e);
+            }}
+            onPointerMove={draw}
+            onPointerUp={(e) => finish(e, true)}
+            onPointerCancel={(e) => finish(e, false)}
+            onLostPointerCapture={(e) => finish(e, false)}
+          />
+        </div>
+        <button
+          type="button"
+          className="control absolute top-1 right-1 size-11 border-transparent bg-transparent p-0 hover:bg-transparent"
+          aria-label="100% 배율로 복원"
+          title="100% 배율로 복원"
+          onClick={navigation.reset}
+        >
+          <span className="flex size-8 items-center justify-center rounded-lg border border-control-border bg-sheet shadow-sm hover:bg-paper">
+            <Search size={17} strokeWidth={1.8} aria-hidden="true" />
+          </span>
+        </button>
       </div>
     </section>
   );

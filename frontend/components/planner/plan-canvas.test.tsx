@@ -32,6 +32,9 @@ it("펜만 기록하고 하나의 지우개로 초안과 필기를 함께 지우
   await waitFor(() => expect(paintPaper).toHaveBeenCalled());
   const canvas = screen.getByLabelText("지금의 길 편집 캔버스");
   Object.defineProperty(canvas, "setPointerCapture", { value: vi.fn() });
+  Object.defineProperty(canvas.parentElement, "setPointerCapture", {
+    value: vi.fn(),
+  });
   vi.spyOn(canvas, "getBoundingClientRect").mockReturnValue({
     width: 400,
     left: 0,
@@ -73,6 +76,47 @@ it("펜만 기록하고 하나의 지우개로 초안과 필기를 함께 지우
   expect(save).toHaveBeenLastCalledWith(ink);
   fireEvent.click(screen.getByRole("button", { name: "다시 실행" }));
   expect(save).toHaveBeenLastCalledWith(erased);
+});
+
+it("두 손가락으로 확대한 뒤 남은 손가락으로 이동하고 기본 보기로 복원한다", async () => {
+  const plan: Plan = {
+    kind: "플랜",
+    title: "새 길",
+    pieces: [],
+    description: "",
+    scores: {},
+  };
+  const save = vi.fn();
+  render(<PlanCanvas plan={plan} save={save} />);
+  const canvas = screen.getByLabelText("새 길 편집 캔버스");
+  const view = canvas.parentElement as HTMLDivElement;
+  await waitFor(() => expect(paintPaper).toHaveBeenCalledWith(canvas, plan));
+  Object.defineProperty(view, "setPointerCapture", { value: vi.fn() });
+  vi.spyOn(canvas, "getBoundingClientRect").mockImplementation(
+    () =>
+      ({
+        width: 8 * Number.parseFloat(canvas.style.width || "100"),
+        left: -view.scrollLeft,
+        top: -view.scrollTop,
+      }) as DOMRect,
+  );
+  const a = { pointerType: "touch", pointerId: 1, clientX: 200, clientY: 100 };
+  const b = { ...a, pointerId: 2, clientX: 400 };
+  fireEvent.pointerDown(view, a);
+  fireEvent.pointerDown(view, b);
+  fireEvent.pointerMove(view, { ...b, clientX: 500 });
+  expect(canvas.getBoundingClientRect().width).toBe(1200);
+  expect(view.scrollLeft).toBe(100);
+  expect(view.scrollTop).toBe(50);
+  fireEvent.pointerCancel(view, b);
+  fireEvent.pointerMove(view, { ...a, clientY: 70 });
+  expect(view.scrollTop).toBe(80);
+  fireEvent.pointerUp(view, a);
+  fireEvent.click(screen.getByRole("button", { name: "100% 배율로 복원" }));
+  expect(canvas.getBoundingClientRect().width).toBe(800);
+  expect(view.scrollLeft).toBe(0);
+  expect(view.scrollTop).toBe(0);
+  expect(save).not.toHaveBeenCalled();
 });
 
 it("지우개에서 굵기를 선택하면 해당 필압 배율로 다시 쓴다", async () => {
