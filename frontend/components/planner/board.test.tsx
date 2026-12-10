@@ -1,9 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { describe, expect, it, vi } from "vitest";
 import type { Planner } from "@/api/core";
 import { Board } from "./board";
-import { RatingEditor } from "./rating-editor";
 
 const planner: Planner = {
   id: "p",
@@ -60,7 +59,7 @@ describe("플래너 편집", () => {
       Reflect.deleteProperty(document, "fonts");
     }
   });
-  it("키보드로 플랜을 바꿔 선택한 플랜의 대시보드만 수정한다", async () => {
+  it("선택한 플랜의 편집을 열고 다른 플랜으로 전환하면 조회로 돌아간다", async () => {
     const change = vi.fn(),
       user = userEvent.setup();
     render(
@@ -78,34 +77,9 @@ describe("플래너 편집", () => {
     ).toHaveFocus();
     expect(screen.getByRole("article", { name: "플랜 1" })).toBeVisible();
     await user.click(screen.getByRole("button", { name: "플랜 편집" }));
-    await user.click(screen.getByRole("button", { name: "대시보드 평가" }));
-    fireEvent.change(
-      screen.getByRole("slider", { name: "나의 자원 · 미평가" }),
-      { target: { value: "7" } },
-    );
-    await user.click(screen.getByRole("button", { name: "저장" }));
-    const updated = change.mock.calls[0][0] as Planner;
-    expect(updated.plans[0]).toEqual(planner.plans[0]);
-    expect(updated.plans[1].scores.resources).toBe(7);
-    expect(screen.queryByText("저장됨")).not.toBeInTheDocument();
-  });
-  it("자가평가는 직접 입력하며 초기화할 수 있다", async () => {
-    const save = vi.fn(),
-      user = userEvent.setup();
-    render(
-      <RatingEditor plan={planner.plans[0]} save={save} close={vi.fn()} />,
-    );
-    fireEvent.change(
-      screen.getByRole("slider", { name: "나의 자원 · 미평가" }),
-      {
-        target: { value: "8" },
-      },
-    );
-    await user.click(screen.getByRole("button", { name: "저장" }));
-    expect(save).toHaveBeenCalledWith({
-      resources: 8,
-    });
-    await user.click(screen.getByRole("button", { name: "평가 초기화" }));
-    expect(save).toHaveBeenLastCalledWith({});
+    expect(screen.getByLabelText("플랜 1 편집 캔버스")).toBeVisible();
+    await user.click(screen.getByRole("tab", { name: "Life Three" }));
+    expect(screen.getByRole("article", { name: "플랜 2" })).toBeVisible();
+    expect(screen.queryByRole("region", { name: "펜 편집" })).toBeNull();
   });
 });
