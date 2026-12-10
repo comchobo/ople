@@ -30,7 +30,7 @@ export function Interview({
     <>
       <InterviewSteps current={phase === "generating" ? 1 : 0} />
       {phase === "prepare" ? (
-        <section className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8">
+        <section className="sheet mx-auto w-full max-w-[42rem] p-8">
           <h1 className="page-title mb-4">지금의 나부터 이야기해 볼까요?</h1>
           <p className="text-muted-ink">
             10개의 질문에 음성으로 답하면 세 가지 오디세이 플랜의 초안을
@@ -78,7 +78,7 @@ export function Interview({
             ))}
           </div>
           {question ? (
-            <div className="grid gap-4 md:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
+            <div className="grid gap-4 landscape:grid-cols-[minmax(0,1.45fr)_minmax(0,1fr)]">
               <SpokenQuestion
                 key={`question-${answers.length}`}
                 question={question}
@@ -101,7 +101,7 @@ export function Interview({
         </>
       ) : (
         <section
-          className="sheet mx-auto w-full max-w-[42rem] p-6 sm:p-8"
+          className="sheet mx-auto w-full max-w-[42rem] p-8"
           role="status"
         >
           <h1 className="page-title mb-4">세 플랜을 만들고 있어요</h1>

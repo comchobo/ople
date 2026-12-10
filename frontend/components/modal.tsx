@@ -26,7 +26,7 @@ export function Modal({
   return (
     <dialog
       ref={ref}
-      className="m-auto max-h-[calc(100dvh_-_32px)] w-[560px] max-w-[calc(100%_-_32px)] overscroll-contain rounded-xl border border-control-border bg-sheet p-0 text-ink backdrop:bg-ink/35"
+      className="m-auto max-h-[calc(100dvh_-_32px)] w-[560px] max-w-none overscroll-contain rounded-xl border border-control-border bg-sheet p-0 text-ink backdrop:bg-ink/35"
       onCancel={(event) => {
         event.preventDefault();
         if (!closeDisabled) close();

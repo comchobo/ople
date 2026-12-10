@@ -42,7 +42,7 @@ export function SpokenQuestion({
     };
   }, [speak]);
   return (
-    <section className="sheet grid content-center gap-4 p-6 sm:p-8">
+    <section className="sheet grid content-center gap-4 p-8">
       <h1 className="page-title">{question}</h1>
       <button
         className="control justify-self-start"

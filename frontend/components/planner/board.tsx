@@ -99,7 +99,7 @@ export function Board({
             aria-selected={i === active}
             aria-controls="plan-panel"
             tabIndex={i === active ? 0 : -1}
-            className={`min-h-11 flex-1 border-b-2 px-2 sm:flex-none sm:px-8 ${i === active ? "border-primary font-bold" : "border-transparent"}`}
+            className={`min-h-11 border-b-2 px-8 ${i === active ? "border-primary font-bold" : "border-transparent"}`}
             onClick={() => open(i)}
             onKeyDown={(e) => {
               const n = planner.plans.length;

@@ -8,8 +8,8 @@ export function Intro({ start }: { start: () => void }) {
   const [active, setActive] = useState(0);
   return (
     <div className="page-wrap">
-      <header className="grid gap-5 border-b border-rule pb-8 md:grid-cols-2 md:items-end">
-        <h1 className="page-title sm:text-5xl">
+      <header className="grid gap-5 border-b border-rule pb-8 landscape:grid-cols-2 landscape:items-end">
+        <h1 className="page-title text-5xl">
           앞으로의 5년,
           <br />
           어떤 계획을 그려볼까요?
@@ -30,8 +30,11 @@ export function Intro({ start }: { start: () => void }) {
       </header>
       <section className="mt-8">
         <h2 className="plan-title">디자이너 민서의 세 가지 계획</h2>
-        <div className="mt-4 grid items-start gap-4 lg:grid-cols-[12rem_minmax(0,1fr)]">
-          <nav aria-label="플래너 예시" className="flex flex-wrap lg:grid">
+        <div className="mt-4 grid items-start gap-4 landscape:grid-cols-[12rem_minmax(0,1fr)]">
+          <nav
+            aria-label="플래너 예시"
+            className="grid grid-cols-3 landscape:grid-cols-1"
+          >
             {examples.map((p, i) => (
               <button
                 type="button"

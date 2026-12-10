@@ -39,7 +39,7 @@ export function PasswordResetScreen() {
 
   return (
     <main className="page-wrap">
-      <section className="sheet mx-auto max-w-lg p-6 sm:p-8">
+      <section className="sheet mx-auto max-w-lg p-8">
         <h1 className="page-title">비밀번호 재설정</h1>
         {done ? (
           <p className="my-5" role="status">
