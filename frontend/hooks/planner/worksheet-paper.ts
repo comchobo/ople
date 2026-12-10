@@ -5,7 +5,7 @@ import type {
   Plan,
   PlanInk,
 } from "@/api/core";
-import { ratingLabels, ratingValue, scoreKeys } from "./plan-ratings";
+import { ratingLabels, ratingValue, scales, scoreKeys } from "./plan-ratings";
 
 export const paperWidth = 800;
 export const paperMaxHeight = 100000;
@@ -259,8 +259,15 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     });
     text(ratingValue(key, plan.scores[key]), label, { x: 24 + i * 83 });
   }
-  y = Math.max(end, y);
+  // Keep the original gauge/ink coordinates. Put scale keys below the values.
   const strokes = resolveStrokes(plan.ink, blocks);
+  y += 8;
+  for (const key of ["appeal", "confidence"] as const) {
+    text(`${ratingLabels[key]}: ${scales[key].join(" ↔ ")}`, label, {
+      width: 316,
+    });
+  }
+  y = Math.max(end, y);
   for (const stroke of strokes) {
     for (const point of stroke) y = Math.max(y, point.y);
   }
@@ -314,7 +321,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     context.stroke();
   }
   context.lineWidth = 1;
-  context.strokeStyle = "#c8b9ab";
+  context.strokeStyle = "#E5D5C7";
   for (let i = 0; i <= 5; i++)
     rule(24 + i * col, top + 24, 24 + i * col, floor);
   rule(24, floor, 776, floor);

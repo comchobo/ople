@@ -123,7 +123,7 @@ export function Auth({
             가입을 완료했어요. 로그인해 주세요.
           </p>
         )}
-        <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="email">
+        <label className="field-label" htmlFor="email">
           이메일
         </label>
         <input
@@ -138,7 +138,7 @@ export function Auth({
         />
         {mode !== "verify" ? (
           <>
-            <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="password">
+            <label className="field-label" htmlFor="password">
               비밀번호
             </label>
             <div className="relative">
@@ -169,10 +169,10 @@ export function Auth({
           </>
         ) : (
           <>
-            <p className="mt-6 text-[12px]">
+            <p className="mt-6 text-sm text-muted-ink">
               메일로 전송한 인증번호를 10분 안에 입력해주세요.
             </p>
-            <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="code">
+            <label className="field-label" htmlFor="code">
               인증번호
             </label>
             <input

@@ -260,7 +260,7 @@ export function PlanCanvas({
         <label className="flex min-h-11 items-center gap-2 text-sm">
           확대 {zoom}%{" "}
           <input
-            className="w-24"
+            className="min-h-11 w-24"
             type="range"
             min={50}
             max={150}
@@ -278,7 +278,7 @@ export function PlanCanvas({
           {error}
         </p>
       )}
-      <div className="max-h-[75dvh] overflow-auto rounded-lg border border-rule bg-paper">
+      <div className="max-h-[75dvh] overflow-auto rounded-xl border border-control-border bg-paper">
         <canvas
           aria-label={`${plan.title} 편집 캔버스`}
           className={`mx-auto block max-w-none ${tool === "view" ? "cursor-auto" : "touch-none cursor-crosshair"}`}

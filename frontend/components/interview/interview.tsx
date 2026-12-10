@@ -29,10 +29,10 @@ export function Interview({
   const [heard, setHeard] = useState(-1);
   const index = answers.length;
   return (
-    <section className="flex min-h-dvh flex-col bg-white text-[#233744]">
-      <header className="flex items-center gap-4 px-5 py-4 sm:px-10 sm:py-6">
-        <span className="font-serif text-3xl font-bold italic">Ople</span>
-        <h1 className="hidden text-sm sm:block">음성 인터뷰</h1>
+    <section className="flex min-h-dvh flex-col bg-paper text-ink">
+      <header className="flex flex-wrap items-center gap-4 px-6 py-4">
+        <span className="plan-title">Ople</span>
+        <h1 className="sr-only">음성 인터뷰</h1>
         <div className="ml-auto flex items-center gap-3">
           {phase === "interview" && (
             <span className="text-sm tabular-nums">
@@ -50,21 +50,21 @@ export function Interview({
           </button>
         </div>
       </header>
-      <div className="relative flex min-h-[22rem] flex-1 flex-col items-center justify-center gap-5 px-6 pb-24 text-center">
+      <div className="flex flex-1 flex-col items-center justify-center gap-4 px-6 py-8 text-center">
         {!(phase === "interview" && question && heard === index) && (
           <VoiceOrb />
         )}
         {phase === "prepare" ? (
           <>
-            <h2 className="text-xl">음성 인터뷰</h2>
-            <p className="max-w-sm text-sm leading-relaxed text-slate-600">
+            <h2 className="page-title after:mx-auto">음성 인터뷰</h2>
+            <p className="max-w-prose text-muted-ink">
               열 가지 질문에 목소리로 답해주세요. 중단한 인터뷰는 이어갈 수
               없습니다. 녹음 원본은 서버에 영구 보관되며 답변은 Cloudflare와
               Ollama로 처리합니다. 질문 음성은 Amazon Polly로 만듭니다.
             </p>
             <button
               type="button"
-              className="voice-key bg-[#233744]! text-white"
+              className="voice-key control-primary"
               aria-label="인터뷰 시작"
               title="인터뷰 시작"
               disabled={busy}
@@ -94,7 +94,10 @@ export function Interview({
           />
         )}
         {error && (
-          <div role="alert">
+          <div
+            role="alert"
+            className="notice-error grid justify-items-center gap-2"
+          >
             <p>{error}</p>
             <button
               type="button"

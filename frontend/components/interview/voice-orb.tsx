@@ -19,13 +19,13 @@ export function VoiceOrb({ remaining }: { remaining?: number }) {
           viewBox="0 0 100 100"
           className="absolute -inset-[6%] size-[112%] -rotate-90 fill-none stroke-[1.3]"
         >
-          <circle cx="50" cy="50" r="48" stroke="#dce5ea" />
+          <circle cx="50" cy="50" r="48" className="stroke-rule" />
           <circle
             cx="50"
             cy="50"
             r="48"
             pathLength="180"
-            stroke="#366d94"
+            className="stroke-primary"
             strokeDasharray={`${remaining} 180`}
           />
         </svg>

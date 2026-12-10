@@ -71,7 +71,11 @@ export function Recorder({
       <p role="status" className="sr-only">
         {remaining === 30 ? "녹음 시간이 30초 남았어요." : ""}
       </p>
-      {atLimit && <p className="text-sm">3분 제한으로 녹음이 멈췄어요.</p>}
+      {atLimit && (
+        <p className="text-sm" role="status">
+          3분 제한으로 녹음이 멈췄어요.
+        </p>
+      )}
       <div className="voice-dock">
         {replay && state === "idle" && (
           <button
@@ -135,7 +139,7 @@ export function Recorder({
         {state !== "idle" && (
           <button
             type="button"
-            className="voice-key bg-[#233744]! text-white"
+            className="voice-key control-primary"
             title="답변 제출"
             aria-label="답변 제출"
             disabled={!canSubmit}
@@ -188,7 +192,7 @@ function LimitDialog({
       returnFocusRef={returnFocusRef}
     >
       {error && (
-        <p className="mb-4 text-sm" role="alert">
+        <p className="notice-error mb-4" role="alert">
           {error}
         </p>
       )}
@@ -206,7 +210,7 @@ function LimitDialog({
         {canSubmit && (
           <button
             type="button"
-            className="voice-key bg-[#233744]! text-white"
+            className="voice-key control-primary"
             aria-label="답변 제출"
             title="답변 제출"
             onClick={() => {

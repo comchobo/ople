@@ -24,7 +24,7 @@ export function PlanEditor({
         }}
       >
         <p className="text-muted-ink">{plan.kind}</p>
-        <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="plan-title">
+        <label className="field-label" htmlFor="plan-title">
           제목
         </label>
         <input
@@ -35,10 +35,7 @@ export function PlanEditor({
           value={title}
           onChange={(e) => setTitle(e.target.value)}
         />
-        <label
-          className="mt-4 mb-1.5 block text-[13px]"
-          htmlFor="plan-description"
-        >
+        <label className="field-label" htmlFor="plan-description">
           설명
         </label>
         <textarea

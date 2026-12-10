@@ -33,7 +33,7 @@ export function PieceEditor({
           save({ ...value, title: value.title.trim() });
         }}
       >
-        <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="piece-title">
+        <label className="field-label" htmlFor="piece-title">
           활동 제목
         </label>
         <input
@@ -44,10 +44,7 @@ export function PieceEditor({
           value={value.title}
           onChange={(e) => setValue({ ...value, title: e.target.value })}
         />
-        <label
-          className="mt-4 mb-1.5 block text-[13px]"
-          htmlFor="piece-description"
-        >
+        <label className="field-label" htmlFor="piece-description">
           설명 (선택)
         </label>
         <textarea
@@ -58,7 +55,7 @@ export function PieceEditor({
           value={value.description}
           onChange={(e) => setValue({ ...value, description: e.target.value })}
         />
-        <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="category">
+        <label className="field-label" htmlFor="category">
           카테고리
         </label>
         <select
@@ -77,7 +74,7 @@ export function PieceEditor({
         </select>
         <div className="grid grid-cols-2 gap-3">
           <div>
-            <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="start">
+            <label className="field-label" htmlFor="start">
               시작 월
             </label>
             <input
@@ -102,7 +99,7 @@ export function PieceEditor({
             />
           </div>
           <div>
-            <label className="mt-4 mb-1.5 block text-[13px]" htmlFor="duration">
+            <label className="field-label" htmlFor="duration">
               기간 (개월)
             </label>
             <input
