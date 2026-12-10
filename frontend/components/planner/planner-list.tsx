@@ -41,6 +41,7 @@ export function PlannerList({
                   </button>
                 </h2>
                 <p className="mx-2 text-sm text-muted-ink">
+                  플랜 {planner.plans.length}장 ·{" "}
                   {formatDate(planner.created_at)}
                 </p>
               </div>

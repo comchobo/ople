@@ -5,6 +5,7 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { InkPoint, InkStroke, Plan, PlanInk } from "@/api/core";
 import {
   anchorDraftErase,
+  legacyInk,
   loadPaperFonts,
   nearSegment,
   type PaperBlock,
@@ -41,6 +42,9 @@ export function PlanCanvas({
   } | null>(null);
   const [tool, setTool] = useState<Tool>("view");
   const [zoom, setZoom] = useState(100);
+  const [weight, setWeight] = useState(1);
+  const [undo, setUndo] = useState<PlanInk[]>([]),
+    [redo, setRedo] = useState<PlanInk[]>([]);
   const [error, setError] = useState("");
   const ink = plan.ink ?? emptyInk;
 
@@ -83,8 +87,8 @@ export function PlanCanvas({
         ) / 10,
       pressure:
         event.pointerType === "pen"
-          ? Math.round(event.pressure * 100) / 100
-          : 0.5,
+          ? Math.min(1, Math.round(event.pressure * weight * 100) / 100)
+          : Math.min(1, 0.5 * weight),
     };
   }
 
@@ -160,6 +164,13 @@ export function PlanCanvas({
           Math.max(0, top - center, center - bottom);
         const anchor = blocks.reduce<PaperBlock | null>((nearest, block) => {
           const gap = distance(block);
+          if (
+            !current.path.some(
+              (p) =>
+                p.x >= (block.left ?? 0) && p.x <= (block.right ?? paperWidth),
+            )
+          )
+            return nearest;
           return gap <= 12 && (!nearest || gap < distance(nearest))
             ? block
             : nearest;
@@ -177,6 +188,8 @@ export function PlanCanvas({
       ].reduce((total, stroke) => total + stroke.length, 0);
       if (points <= 24000 && value.erased_draft.length <= 500) {
         setError("");
+        setUndo((history) => [...history.slice(-19), ink]);
+        setRedo([]);
         save(value);
         return;
       }
@@ -202,6 +215,48 @@ export function PlanCanvas({
             <Icon size={17} aria-hidden="true" /> {label}
           </button>
         ))}
+        <label className="flex min-h-11 items-center gap-2 text-sm">
+          펜 굵기{" "}
+          <select
+            className="control"
+            value={weight}
+            onChange={(e) => setWeight(Number(e.target.value))}
+          >
+            <option value={0.5}>가는 선</option>
+            <option value={1}>기본</option>
+            <option value={1.5}>굵은 선</option>
+          </select>
+        </label>
+        <button
+          type="button"
+          className="control"
+          disabled={!undo.length}
+          onClick={() => {
+            const last = undo.at(-1);
+            if (last) {
+              setRedo([...redo, ink]);
+              setUndo(undo.slice(0, -1));
+              save(last);
+            }
+          }}
+        >
+          되돌리기
+        </button>
+        <button
+          type="button"
+          className="control"
+          disabled={!redo.length}
+          onClick={() => {
+            const last = redo.at(-1);
+            if (last) {
+              setUndo([...undo, ink]);
+              setRedo(redo.slice(0, -1));
+              save(last);
+            }
+          }}
+        >
+          다시 실행
+        </button>
         <label className="flex min-h-11 items-center gap-2 text-sm">
           확대 {zoom}%{" "}
           <input
@@ -241,6 +296,7 @@ export function PlanCanvas({
               return;
             const path: InkStroke = [];
             const next: PlanInk = {
+              layout: legacyInk(ink) ? 1 : 2,
               strokes: [...ink.strokes],
               erased_draft: [...ink.erased_draft],
               ...(ink.anchors && { anchors: [...ink.anchors] }),

@@ -20,6 +20,7 @@ const plan: Plan = {
   questions: ["어떤 점을 탐색할까?"],
   scores: { resources: 0 },
   ink: {
+    layout: 2,
     strokes: [[{ x: 30, y: 35, pressure: 0.5 }]],
     erased_draft: [
       { block: "question:0", path: [{ x: 40, y: 6, pressure: 0.5 }] },
@@ -67,6 +68,30 @@ function canvasContext() {
   return { ...context, composites };
 }
 
+it("이전 필기의 밑줄과 지운 자국은 저장 당시 활동의 좌표에서 다시 열린다", () => {
+  const ctx = canvasContext();
+  const old = {
+    ...plan,
+    ink: {
+      strokes: [[{ x: 60, y: 400, pressure: 0.5 }]],
+      erased_draft: [
+        {
+          block: "piece:start:p:title",
+          path: [{ x: 60, y: 8, pressure: 0.5 }],
+        },
+      ],
+    },
+  };
+  paintPaper(document.createElement("canvas"), old);
+  expect(ctx.fillText).toHaveBeenCalledWith(
+    piece.title,
+    56,
+    expect.any(Number),
+  );
+  expect(ctx.arc).toHaveBeenCalledWith(60, 400, 2.25, 0, 2 * Math.PI);
+  expect(ctx.arc).toHaveBeenCalledWith(60, 8, 12, 0, 2 * Math.PI);
+});
+
 it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤 URL을 해제한다", async () => {
   vi.useFakeTimers();
   const context = canvasContext();
@@ -102,8 +127,9 @@ it("월 위치를 PNG에 반영하고 파일명을 정리해 다운로드한 뒤
     "0년 · 지금",
     "5년",
     "작은 실험",
-    "• 어떤 점을 탐색할까?",
-    "나의 자원 · 0 (0 ↔ 100)",
+    "어떤 점을 탐색할까?",
+    "나의 자원",
+    "0",
   ]) {
     expect(context.fillText).toHaveBeenCalledWith(
       text,
@@ -146,7 +172,7 @@ it("안전한 이미지 크기를 초과하면 PNG를 인코딩하지 않는다"
   const encode = vi.spyOn(HTMLCanvasElement.prototype, "toBlob");
   await act(async () => {
     await result.current.download(
-      { ...plan, pieces: Array.from({ length: 2200 }, () => piece) },
+      { ...plan, pieces: Array.from({ length: 3000 }, () => piece) },
       "계획",
     );
   });
@@ -170,6 +196,7 @@ it("타임라인이 길어져도 탐색 질문에 지운 자국이 붙어 있고
   const expanded = paintPaper(canvas, {
     ...plan,
     ink: {
+      layout: 2,
       strokes: [
         [{ x: 65, y: original + 10, pressure: 0.5 }],
         [{ x: 130, y: rating.top + 10, pressure: 0.5 }],
