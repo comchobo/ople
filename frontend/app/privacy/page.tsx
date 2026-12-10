@@ -57,6 +57,10 @@ export default function PrivacyPage() {
               처리하여 가입 인증 메일을 발송합니다.
             </li>
             <li>
+              Amazon Polly: 생성된 인터뷰 질문 텍스트를 받아 한국어 음성으로
+              변환합니다.
+            </li>
+            <li>
               Cloudflare(Workers AI): 제출한 음성 데이터를 처리하여 텍스트로
               변환합니다.
             </li>
