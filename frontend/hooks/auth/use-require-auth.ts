@@ -17,7 +17,7 @@ export function useRequireAuth(interview = false) {
           new CustomEvent("ople:login", { detail: { interview } }),
         );
       }
-      void move("/", true, true);
+      void move("/", true);
     }
   }, [user, loading, move, interview]);
   return { user, loading: loading || !user };

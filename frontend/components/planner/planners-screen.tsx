@@ -43,11 +43,7 @@ export function PlannersScreen() {
     try {
       const result = await retryGeneration(job.id);
       if (result?.status === "completed" && result.planner_id)
-        await move(
-          `/planners/${encodeURIComponent(result.planner_id)}`,
-          false,
-          true,
-        );
+        await move(`/planners/${encodeURIComponent(result.planner_id)}`, false);
     } catch (cause) {
       setError((cause as Error).message);
     }

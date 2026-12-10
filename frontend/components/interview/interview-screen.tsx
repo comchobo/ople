@@ -22,7 +22,7 @@ export function InterviewScreen() {
           )}
           <Interview
             exit={() =>
-              void move("/planners", false, true).catch((cause: Error) =>
+              void move("/planners").catch((cause: Error) =>
                 setError(cause.message),
               )
             }
@@ -31,9 +31,7 @@ export function InterviewScreen() {
                 job.status === "completed" && job.planner_id
                   ? `/planners/${encodeURIComponent(job.planner_id)}`
                   : "/planners";
-              void move(path, false, true).catch((cause: Error) =>
-                setError(cause.message),
-              );
+              void move(path).catch((cause: Error) => setError(cause.message));
             }}
           />
         </>
