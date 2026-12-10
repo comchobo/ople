@@ -38,9 +38,22 @@ export function PlannerBoardScreen({ plannerId }: { plannerId: string }) {
   }, [user, loading, error, planner, move]);
   return (
     <main className="page-wrap">
+      {authLoading || loading ? (
+        <p>불러오는 중…</p>
+      ) : (
+        planner && (
+          <Board
+            key={planner.id}
+            planner={planner}
+            change={(value) => change(value, planner)}
+            list={() => void leave("/planners")}
+            create={() => void leave("/planners/new")}
+          />
+        )
+      )}
       {saveStatus === "saving" && (
         <p
-          className="pointer-events-none fixed right-4 bottom-4 z-20 rounded-full border border-rule bg-sheet px-4 py-2 text-sm text-muted-ink shadow-sm"
+          className="pointer-events-none fixed right-6 bottom-4 w-fit rounded-full border border-rule bg-sheet px-4 py-2 text-sm text-muted-ink"
           role="status"
         >
           플랜 저장 중…
@@ -50,7 +63,7 @@ export function PlannerBoardScreen({ plannerId }: { plannerId: string }) {
         planner && (
           <div
             role="alert"
-            className="notice-error fixed inset-x-4 bottom-4 z-20 ml-auto flex max-w-md flex-wrap items-center gap-2 bg-sheet shadow-sm"
+            className="notice-error sticky bottom-4 z-20 mt-4 flex flex-wrap items-center gap-2"
           >
             {conflict
               ? "다른 기기에서 같은 플랜을 수정했어요. 내 편집은 PNG로 저장할 수 있어요."
@@ -83,19 +96,6 @@ export function PlannerBoardScreen({ plannerId }: { plannerId: string }) {
             )}
           </div>
         )}
-      {authLoading || loading ? (
-        <p>불러오는 중…</p>
-      ) : (
-        planner && (
-          <Board
-            key={planner.id}
-            planner={planner}
-            change={(value) => change(value, planner)}
-            list={() => void leave("/planners")}
-            create={() => void leave("/planners/new")}
-          />
-        )
-      )}
     </main>
   );
 }

@@ -5,14 +5,13 @@ import { type PointerEvent, useEffect, useRef, useState } from "react";
 import type { InkPoint, InkStroke, Plan, PlanInk } from "@/api/core";
 import {
   anchorDraftErase,
-  legacyInk,
   loadPaperFonts,
   nearSegment,
   type PaperBlock,
   paintPaper,
   paperWidth,
   resolveStrokes,
-} from "@/hooks/planner/plan-paper";
+} from "@/hooks/planner/worksheet-paper";
 
 const tools = [
   ["view", "이동", Hand],
@@ -46,7 +45,7 @@ export function PlanCanvas({
   const [undo, setUndo] = useState<PlanInk[]>([]),
     [redo, setRedo] = useState<PlanInk[]>([]);
   const [error, setError] = useState("");
-  const ink = plan.ink ?? emptyInk;
+  const ink = plan.ink?.layout === 2 ? plan.ink : emptyInk;
 
   useEffect(() => {
     let active = true;
@@ -156,6 +155,13 @@ export function PlanCanvas({
     gesture.current = null;
     if (commit) {
       const value = preview(current);
+      if (
+        (current.tool === "user" &&
+          value.strokes.length === ink.strokes.length) ||
+        (current.tool === "draft" &&
+          value.erased_draft.length === ink.erased_draft.length)
+      )
+        return;
       if (current.tool === "ink" && current.path.length) {
         const ys = current.path.map(({ y }) => y);
         const center = (Math.min(...ys) + Math.max(...ys)) / 2;
@@ -260,7 +266,7 @@ export function PlanCanvas({
         <label className="flex min-h-11 items-center gap-2 text-sm">
           확대 {zoom}%{" "}
           <input
-            className="w-24"
+            className="min-h-11 w-24"
             type="range"
             min={50}
             max={150}
@@ -278,7 +284,7 @@ export function PlanCanvas({
           {error}
         </p>
       )}
-      <div className="max-h-[75dvh] overflow-auto rounded-lg border border-rule bg-paper">
+      <div className="max-h-[75dvh] overflow-auto rounded-xl border border-control-border bg-paper">
         <canvas
           aria-label={`${plan.title} 편집 캔버스`}
           className={`mx-auto block max-w-none ${tool === "view" ? "cursor-auto" : "touch-none cursor-crosshair"}`}
@@ -296,7 +302,7 @@ export function PlanCanvas({
               return;
             const path: InkStroke = [];
             const next: PlanInk = {
-              layout: legacyInk(ink) ? 1 : 2,
+              layout: 2,
               strokes: [...ink.strokes],
               erased_draft: [...ink.erased_draft],
               ...(ink.anchors && { anchors: [...ink.anchors] }),

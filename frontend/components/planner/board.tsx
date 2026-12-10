@@ -22,6 +22,7 @@ export function Board({
     [editing, edit] = useState(false),
     [rating, rate] = useState(false);
   const { download, error, exporting } = useTimelineExport();
+  const [exportPlan, setExportPlan] = useState<number | null>(null);
   const plan = planner.plans[active];
   const update = (part: Partial<Plan>) =>
     change({
@@ -52,16 +53,24 @@ export function Board({
       <header className="my-5 flex flex-wrap items-end justify-between gap-4">
         <h1 className="page-title">{planner.name}</h1>
         <div className="flex flex-wrap gap-2">
-          <button
-            type="button"
-            className="control"
-            disabled={exporting}
-            onClick={() =>
-              void download(plan, `${planner.name}-${planNames[active]}`)
-            }
-          >
-            {exporting ? "이미지 생성 중…" : "플랜 PNG 저장"}
-          </button>
+          <div>
+            <button
+              type="button"
+              className="control"
+              disabled={exporting}
+              onClick={() => {
+                setExportPlan(active);
+                void download(plan, `${planner.name}-${planNames[active]}`);
+              }}
+            >
+              {exporting ? "이미지 생성 중…" : "플랜 PNG 저장"}
+            </button>
+            {error && exportPlan === active && (
+              <p role="alert" className="notice-error mt-2">
+                {error} 다시 시도해 주세요.
+              </p>
+            )}
+          </div>
           {editing && (
             <button
               type="button"
@@ -80,11 +89,6 @@ export function Board({
           </button>
         </div>
       </header>
-      {error && (
-        <p role="alert" className="notice-error">
-          {error} 다시 시도해 주세요.
-        </p>
-      )}
       <div
         role="tablist"
         aria-label="플랜 선택"
@@ -99,7 +103,7 @@ export function Board({
             aria-selected={i === active}
             aria-controls="plan-panel"
             tabIndex={i === active ? 0 : -1}
-            className={`min-h-11 border-b-2 px-8 ${i === active ? "border-primary font-bold" : "border-transparent"}`}
+            className={`min-h-11 min-w-11 flex-1 border-b-2 px-2 ${i === active ? "border-primary font-bold" : "border-transparent"}`}
             onClick={() => open(i)}
             onKeyDown={(e) => {
               const n = planner.plans.length;

@@ -1,11 +1,11 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { expect, it, vi } from "vitest";
 import type { Plan, PlanInk } from "@/api/core";
-import { paintPaper } from "@/hooks/planner/plan-paper";
+import { paintPaper } from "@/hooks/planner/worksheet-paper";
 import { PlanCanvas } from "./plan-canvas";
 
-vi.mock("@/hooks/planner/plan-paper", async (load) => ({
-  ...(await load<typeof import("@/hooks/planner/plan-paper")>()),
+vi.mock("@/hooks/planner/worksheet-paper", async (load) => ({
+  ...(await load<typeof import("@/hooks/planner/worksheet-paper")>()),
   loadPaperFonts: vi.fn().mockResolvedValue(undefined),
   paintPaper: vi.fn().mockReturnValue({
     height: 600,

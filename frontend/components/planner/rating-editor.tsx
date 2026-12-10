@@ -27,39 +27,6 @@ function Scale({ score }: { score: ScoreKey }) {
   );
 }
 
-export function RatingSummary({ scores }: { scores: Plan["scores"] }) {
-  return (
-    <dl className="mt-3 grid gap-3">
-      {scoreKeys.map((key) => {
-        const value = scores[key];
-        return (
-          <div key={key} data-score={key} className="grid gap-1 text-sm">
-            <div className="flex flex-wrap justify-between gap-x-2">
-              <dt>{ratingLabels[key]}</dt>{" "}
-              <dd className="font-semibold tabular-nums">
-                {ratingValue(key, value)}
-              </dd>
-            </div>
-            <dd>
-              <div aria-hidden="true" className="h-1.5 rounded-full bg-rule">
-                {value != null && (
-                  <span
-                    className="block h-full rounded-full bg-primary"
-                    style={{ width: `${value * 10}%` }}
-                  />
-                )}
-              </div>
-              {(key === "appeal" || key === "confidence") && (
-                <Scale score={key} />
-              )}
-            </dd>
-          </div>
-        );
-      })}
-    </dl>
-  );
-}
-
 export function RatingEditor({
   plan,
   save,

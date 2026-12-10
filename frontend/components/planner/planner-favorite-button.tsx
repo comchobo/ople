@@ -56,7 +56,7 @@ export function PlannerFavoriteButton({
         aria-pressed={favorite}
         disabled={pending || target !== null}
         onClick={() => persist(!favorite, false)}
-        className="control size-11 p-0 text-primary aria-pressed:bg-apricot"
+        className="control size-11 p-0 aria-pressed:bg-apricot aria-pressed:text-ink"
       >
         <Star
           aria-hidden="true"
@@ -69,15 +69,15 @@ export function PlannerFavoriteButton({
           role="alert"
           className="notice-error fixed bottom-6 left-1/2 z-50 w-max max-w-[90vw] -translate-x-1/2 text-sm"
         >
-          즐겨찾기를 저장하지 못했어요.
+          즐겨찾기를 저장하지 못했어요. 다시 눌러 주세요.
         </span>
       )}
       {!pending && target !== null && (
-        <span role="alert" className="max-w-24 text-xs">
+        <span role="alert" className="max-w-32 text-sm text-danger">
           즐겨찾기 저장 여부를 확인할 수 없어요.{" "}
           <button
             type="button"
-            className="underline"
+            className="control"
             onClick={() => persist(target, true)}
           >
             다시 시도

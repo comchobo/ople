@@ -16,7 +16,7 @@ export type InkStroke = InkPoint[];
 export type DraftErase = { block: string; path: InkStroke };
 export type StrokeAnchor = { block: string; top: number };
 export type PlanInk = {
-  layout?: 1 | 2;
+  layout?: 2;
   strokes: InkStroke[];
   erased_draft: DraftErase[];
   anchors?: (StrokeAnchor | null)[];

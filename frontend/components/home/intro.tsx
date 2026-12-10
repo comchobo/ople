@@ -9,7 +9,7 @@ export function Intro({ start }: { start: () => void }) {
   return (
     <div className="page-wrap">
       <header className="grid gap-5 border-b border-rule pb-8 landscape:grid-cols-2 landscape:items-end">
-        <h1 className="page-title text-5xl">
+        <h1 className="page-title">
           앞으로의 5년,
           <br />
           어떤 계획을 그려볼까요?
@@ -29,22 +29,22 @@ export function Intro({ start }: { start: () => void }) {
         </div>
       </header>
       <section className="mt-8">
-        <h2 className="plan-title">디자이너 민서의 세 가지 계획</h2>
+        <h2 className="plan-title">디자이너 민서의 세 가지 계획 예시</h2>
         <div className="mt-4 grid items-start gap-4 landscape:grid-cols-[12rem_minmax(0,1fr)]">
           <nav
             aria-label="플래너 예시"
-            className="grid grid-cols-3 landscape:grid-cols-1"
+            className="grid auto-rows-fr grid-cols-3 gap-2 landscape:grid-cols-1"
           >
             {examples.map((p, i) => (
               <button
                 type="button"
-                className={`min-h-11 border-l-2 px-3 py-2 text-left ${active === i ? "border-primary bg-sheet" : "border-transparent"}`}
+                className={`control flex-col items-start gap-1 px-3 text-left wrap-anywhere ${active === i ? "border-primary bg-apricot text-ink" : ""}`}
                 key={p.kind}
                 aria-pressed={active === i}
                 onClick={() => setActive(i)}
               >
                 <strong>{planNames[i]}</strong>
-                <span className="block text-sm text-muted-ink">{p.kind}</span>
+                <span className="block text-sm font-medium">{p.kind}</span>
               </button>
             ))}
           </nav>

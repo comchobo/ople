@@ -67,7 +67,7 @@ export function PlannerDuplicateDialog({
         }}
         aria-busy={busy}
       >
-        <label htmlFor="copy-name" className="mb-1.5 block text-sm">
+        <label htmlFor="copy-name" className="field-label">
           사본 이름
         </label>
         <input
@@ -91,12 +91,12 @@ export function PlannerDuplicateDialog({
           비워 두면 ‘{defaultName}’으로 저장해요.
         </p>
         {tooLong && (
-          <p id="copy-limit" role="alert" className="mt-2 text-sm">
+          <p id="copy-limit" role="alert" className="mt-2 text-sm text-danger">
             이름은 앞뒤 공백을 제외하고 100자까지 입력할 수 있어요.
           </p>
         )}
         {error && (
-          <p role="alert" className="mt-2 text-sm">
+          <p role="alert" className="mt-2 text-sm text-danger">
             {error}
           </p>
         )}

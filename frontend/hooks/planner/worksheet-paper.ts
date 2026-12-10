@@ -5,7 +5,7 @@ import type {
   Plan,
   PlanInk,
 } from "@/api/core";
-import { ratingLabels, ratingValue, scoreKeys } from "./plan-ratings";
+import { ratingLabels, ratingValue, scales, scoreKeys } from "./plan-ratings";
 
 export const paperWidth = 800;
 export const paperMaxHeight = 100000;
@@ -153,6 +153,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     y: number;
     font: string;
     draft: boolean;
+    block: string;
   };
   const lines: Line[] = [];
   const blocks: PaperBlock[] = [];
@@ -177,7 +178,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     const top = y;
     context.font = font;
     for (const line of wrap(context, value, width)) {
-      lines.push({ text: line, x, y, font, draft: erasable });
+      lines.push({ text: line, x, y, font, draft: erasable, block });
       y += spacing;
     }
     if (block)
@@ -259,8 +260,16 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     });
     text(ratingValue(key, plan.scores[key]), label, { x: 24 + i * 83 });
   }
+  // Keep the original gauge/ink coordinates. Put scale keys below the values.
+  const ink = plan.ink?.layout === 2 ? plan.ink : null;
+  const strokes = resolveStrokes(ink, blocks);
+  y += 8;
+  for (const key of ["appeal", "confidence"] as const) {
+    text(`${ratingLabels[key]}: ${scales[key].join(" ↔ ")}`, label, {
+      width: 316,
+    });
+  }
   y = Math.max(end, y);
-  const strokes = resolveStrokes(plan.ink, blocks);
   for (const stroke of strokes) {
     for (const point of stroke) y = Math.max(y, point.y);
   }
@@ -290,7 +299,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
   paintLines(true);
   context.globalCompositeOperation = "destination-out";
   const bounds = new Map(blocks.map((block) => [block.id, block]));
-  for (const erase of plan.ink?.erased_draft ?? []) {
+  for (const erase of ink?.erased_draft ?? []) {
     const block = bounds.get(erase.block);
     if (!block?.erasable) continue;
     context.save();
@@ -314,7 +323,7 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
     context.stroke();
   }
   context.lineWidth = 1;
-  context.strokeStyle = "#c8b9ab";
+  context.strokeStyle = "#E5D5C7";
   for (let i = 0; i <= 5; i++)
     rule(24 + i * col, top + 24, 24 + i * col, floor);
   rule(24, floor, 776, floor);
@@ -339,5 +348,15 @@ export function paintPaper(canvas: HTMLCanvasElement, plan: Plan, scale = 1) {
   context.fillStyle = "#FFFDF8";
   context.fillRect(0, 0, paperWidth, height);
   context.globalCompositeOperation = "source-over";
-  return { blocks, height };
+  return {
+    blocks,
+    height,
+    describe() {
+      const erased = new Set(ink?.erased_draft.map((item) => item.block));
+      return lines
+        .filter((line) => !line.draft || !erased.has(line.block))
+        .map((line) => line.text)
+        .join(" ");
+    },
+  };
 }
