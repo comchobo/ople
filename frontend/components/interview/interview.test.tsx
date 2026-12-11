@@ -26,6 +26,7 @@ function setupMicrophone() {
     }
     state = "inactive";
     mimeType = "audio/webm";
+    audio = "audio";
     ondataavailable: ((event: { data: Blob }) => void) | null = null;
     onstop: (() => void) | null = null;
     start() {
@@ -39,7 +40,7 @@ function setupMicrophone() {
     }
     stop() {
       this.state = "inactive";
-      this.ondataavailable?.({ data: new Blob(["audio"]) });
+      this.ondataavailable?.({ data: new Blob([this.audio]) });
       this.onstop?.();
     }
   }
@@ -217,25 +218,72 @@ describe("음성 인터뷰", () => {
     expect(screen.getByRole("button", { name: "녹음 시작" })).toBeEnabled();
     expect(submit).not.toHaveBeenCalled();
   });
-  it("3분 답변 제출에 실패해도 같은 문항을 다시 녹음한다", async () => {
-    const { submit } = setupMicrophone();
-    submit.mockRejectedValueOnce(new Error("음성 인식 실패"));
-    render(<Recorder submit={submit} busy={false} />);
-    await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: "녹음 시작" })),
+  it("3분 답변 제출에 실패하면 같은 질문에 새로 녹음한 답변만 제출한다", async () => {
+    const { active } = setupMicrophone();
+    const confirm = vi.spyOn(window, "confirm").mockReturnValue(false);
+    vi.spyOn(HTMLMediaElement.prototype, "play").mockResolvedValue();
+    vi.spyOn(HTMLMediaElement.prototype, "pause").mockImplementation(() => {});
+    const question = "어떤 삶을 원하나요?";
+    const fetcher = vi
+      .spyOn(globalThis, "fetch")
+      .mockResolvedValueOnce(Response.json({ question }))
+      .mockResolvedValueOnce(
+        Response.json({ detail: "음성 인식 실패" }, { status: 502 }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ recording_id: "new", text: "새 답변" }),
+      )
+      .mockResolvedValueOnce(
+        Response.json({ question: "무엇부터 시작할까요?" }),
+      );
+    const { container } = render(
+      <Interview exit={vi.fn()} generated={vi.fn()} />,
     );
-    act(() => vi.advanceTimersByTime(180000));
-    await act(async () =>
-      fireEvent.click(
-        within(screen.getByRole("dialog")).getByRole("button", {
-          name: "답변 제출",
-        }),
-      ),
+    const button = (name: string) => screen.getByRole("button", { name });
+    const click = (element: HTMLElement) =>
+      act(async () => {
+        fireEvent.click(element);
+      });
+
+    await click(button("인터뷰 시작"));
+    const player = container.querySelector("audio");
+    if (!player) throw new Error("첫 질문의 음성 플레이어 누락");
+    fireEvent.ended(player);
+    await click(button("녹음 시작"));
+    active().audio = "first recording";
+    act(() => vi.advanceTimersByTime(180_000));
+    await click(
+      within(screen.getByRole("dialog")).getByRole("button", {
+        name: "답변 제출",
+      }),
     );
+
     expect(screen.getByRole("alert")).toHaveTextContent("음성 인식 실패");
-    await act(async () =>
-      fireEvent.click(screen.getByRole("button", { name: "녹음 시작" })),
-    );
-    expect(screen.getByText("답변 녹음 중")).toBeVisible();
+    expect(screen.getByText("질문 01 / 10")).toBeVisible();
+    expect(button("녹음 시작")).toBeEnabled();
+    await click(button("녹음 시작"));
+    expect(screen.getByRole("timer")).toHaveTextContent("00:00");
+    expect(confirm).not.toHaveBeenCalled();
+    active().audio = "second recording";
+    act(() => vi.advanceTimersByTime(2_000));
+    await click(button("답변 제출"));
+
+    const uploads = fetcher.mock.calls
+      .filter(([url]) => url === "/api/interview/recording")
+      .map(([, options]) => options?.body);
+    expect(uploads).toHaveLength(2);
+    const [first, second] = uploads;
+    if (!(first instanceof FormData) || !(second instanceof FormData))
+      throw new Error("녹음 제출 데이터 누락");
+    expect(first.get("duration")).toBe("180");
+    expect(second.get("duration")).toBe("2");
+    expect(second.get("interview_id")).toBe(first.get("interview_id"));
+    for (const upload of [first, second]) {
+      expect(upload.get("question_index")).toBe("0");
+      expect(upload.get("question")).toBe(question);
+    }
+    expect(await (first.get("audio") as File).text()).toBe("first recording");
+    expect(await (second.get("audio") as File).text()).toBe("second recording");
+    expect(screen.getByText("질문 02 / 10")).toBeVisible();
   });
 });
